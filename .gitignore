@@ -1,0 +1,37 @@
+# LaTeX build artifacts
+*.aux
+*.bbl
+*.bcf
+*.blg
+*.fdb_latexmk
+*.fls
+*.lof
+*.log
+*.lot
+*.out
+*.run.xml
+*.synctex.gz
+*.toc
+*.nav
+*.snm
+*.vrb
+paper/*.pdf
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+.matplotlib_cache/
+
+# Editor / IDE / agent state
+.vscode/
+.idea/
+.claude/
+*.swp
+.DS_Store
+
+# External reference PDFs (do not redistribute)
+ref/*.pdf
+
+# Local TeX engine binary
+tectonic

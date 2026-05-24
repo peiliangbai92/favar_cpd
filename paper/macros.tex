@@ -1,0 +1,100 @@
+% =========================================================
+% macros.tex
+% Math macros for the FAVAR IRF change-point paper.
+% =========================================================
+
+% ---- Sets and operators ----------------------------------
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\Prob}{\mathbb{P}}
+\newcommand{\Var}{\mathrm{Var}}
+\newcommand{\Cov}{\mathrm{Cov}}
+\newcommand{\tr}{\mathrm{tr}}
+\newcommand{\rank}{\mathrm{rank}}
+\newcommand{\vect}{\mathrm{vec}}
+\newcommand{\diag}{\mathrm{diag}}
+\newcommand{\chol}{\mathrm{chol}}
+\newcommand{\indicator}[1]{\mathbf{1}\{#1\}}
+
+% ---- Convergence -----------------------------------------
+\newcommand{\toP}{\xrightarrow{\,p\,}}
+\newcommand{\toD}{\xrightarrow{\,d\,}}
+\newcommand{\toAS}{\xrightarrow{\,\mathrm{a.s.}\,}}
+
+% ---- Norms -----------------------------------------------
+\newcommand{\norm}[1]{\left\lVert #1 \right\rVert}
+\newcommand{\opnorm}[1]{\left\lVert #1 \right\rVert_{\mathrm{op}}}
+\newcommand{\Fnorm}[1]{\left\lVert #1 \right\rVert_{\mathrm{F}}}
+\newcommand{\Hnorm}[1]{\left\lVert #1 \right\rVert_{\mathcal{H}}}
+
+% ---- Model objects ---------------------------------------
+% Latent factors, observable block, augmented state
+\newcommand{\Ft}{F_t}
+\newcommand{\Yt}{Y_t}
+\newcommand{\Zt}{Z_t}                       % Z_t = (F_t', Y_t')'
+\newcommand{\Xt}{X_t}
+\newcommand{\et}{e_t}
+\newcommand{\vt}{v_t}
+
+% Dimensions
+\newcommand{\Ncross}{N}                     % cross-section size of X
+\newcommand{\dimF}{r}                       % # latent factors
+\newcommand{\dimY}{K}                       % # observable variables
+\newcommand{\dimZ}{(r+K)}                   % dim of augmented state
+\newcommand{\horizon}{H}                    % IRF horizon (= H_T)
+
+% Parameters
+\newcommand{\Lam}{\Lambda}
+\newcommand{\Lamf}{\Lambda^{f}}
+\newcommand{\Lamy}{\Lambda^{y}}
+\newcommand{\Phim}{\Phi}                    % VAR transition
+\newcommand{\Sigv}{\Sigma_v}
+\newcommand{\Sige}{\Sigma_e}
+\newcommand{\Pmat}{P}                       % Cholesky factor of Sigma_v
+
+% Regime-indexed objects (k = 1, 2)
+\newcommand{\regk}[1]{#1^{(k)}}
+\newcommand{\regone}[1]{#1^{(1)}}
+\newcommand{\regtwo}[1]{#1^{(2)}}
+
+% Response-covariance tensor (Route 4): rotation-invariant
+% Omega_h = Lambda Phi^h Sigma_v (Phi^h)^T Lambda^T  (N x N PSD)
+\newcommand{\Omh}{\Omega_h}
+\newcommand{\Omtens}{\boldsymbol{\Omega}}     % full tensor (over h = 0..H)
+\newcommand{\Omone}{\boldsymbol{\Omega}^{(1)}}
+\newcommand{\Omtwo}{\boldsymbol{\Omega}^{(2)}}
+
+% Legacy Cholesky-IRF macros retained for historical references in the
+% audit document; the paper proper uses \Omtens.
+\newcommand{\Psih}{\Psi_h}
+\newcommand{\Psitens}{\boldsymbol{\Psi}}
+\newcommand{\Psione}{\boldsymbol{\Psi}^{(1)}}
+\newcommand{\Psitwo}{\boldsymbol{\Psi}^{(2)}}
+
+% Change point and break magnitude
+\newcommand{\cp}{\eta}                      % true change point fraction in (0,1)
+\newcommand{\cpest}{\hat{\eta}}             % estimator
+\newcommand{\bk}{\lfloor \cp T \rfloor}     % integer change point
+\newcommand{\bkk}{k}                        % candidate change point
+\newcommand{\bmag}{\omega_T}                % vanishing-break magnitude
+
+% Estimators
+\newcommand{\hatLam}{\hat{\Lambda}}
+\newcommand{\hatF}{\hat{F}}
+\newcommand{\hatPhi}{\hat{\Phi}}
+\newcommand{\hatSigv}{\hat{\Sigma}_v}
+\newcommand{\hatP}{\hat{P}}
+\newcommand{\hatPsi}{\hat{\boldsymbol{\Psi}}}
+\newcommand{\hatOm}{\hat{\boldsymbol{\Omega}}}
+\newcommand{\hatr}{\hat{r}}
+
+% Sub-sample notation: appends a "[a:b]" subscript so usage is
+% \hatLam\sub{1}{k} → \hat\Lambda_{[1:k]}.
+\newcommand{\sub}[2]{_{[#1:#2]}}
+% Same range "[a:b]" but WITHOUT a leading underscore — for use inside
+% an existing subscript, e.g. \hat\sigma^2_{e,\subr{1}{k}}.
+\newcommand{\subr}[2]{[#1:#2]}
+\newcommand{\subhat}[1]{\hat{\boldsymbol{\Psi}}_{#1}}
+
+% ---- Misc -------------------------------------------------
+\newcommand{\TODO}[1]{\textcolor{red}{\textbf{TODO:} #1}}

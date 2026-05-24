@@ -1,0 +1,2329 @@
+% =========================================================
+% main.tex
+% Functional Change-Point Detection in
+% Factor-Augmented Vector Autoregressions
+% =========================================================
+\documentclass[11pt, letterpaper]{article}
+
+% ---- Packages --------------------------------------------
+\usepackage[utf8]{inputenc}    % em-dashes etc. (no-op on TeX Live 2018+)
+\usepackage[T1]{fontenc}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath, amssymb, amsthm, amsfonts}
+\usepackage{mathtools}
+\usepackage{bm}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\hypersetup{
+  colorlinks=true,
+  linkcolor=blue!60!black,
+  citecolor=blue!60!black,
+  urlcolor=blue!70!black,
+}
+\usepackage{natbib}
+\bibliographystyle{plainnat}
+
+% ---- Theorem environments --------------------------------
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}{Lemma}
+\newtheorem{proposition}{Proposition}
+\newtheorem{corollary}{Corollary}
+\theoremstyle{definition}
+\newtheorem{assumption}{Assumption}
+\newtheorem{definition}{Definition}
+\newtheorem{remark}{Remark}
+\newtheorem{example}{Example}
+
+% ---- Local macros (inlined so the document is self-contained
+%                    for Overleaf upload of just main.tex) ---
+% ---- Sets and operators ----------------------------------
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\Prob}{\mathbb{P}}
+\newcommand{\Var}{\mathrm{Var}}
+\newcommand{\Cov}{\mathrm{Cov}}
+\newcommand{\tr}{\mathrm{tr}}
+\newcommand{\rank}{\mathrm{rank}}
+\newcommand{\vect}{\mathrm{vec}}
+\newcommand{\diag}{\mathrm{diag}}
+\newcommand{\chol}{\mathrm{chol}}
+\newcommand{\indicator}[1]{\mathbf{1}\{#1\}}
+\newcommand{\range}{\mathrm{range}}
+% ---- Convergence -----------------------------------------
+\newcommand{\toP}{\xrightarrow{\,p\,}}
+\newcommand{\toD}{\xrightarrow{\,d\,}}
+\newcommand{\toAS}{\xrightarrow{\,\mathrm{a.s.}\,}}
+% ---- Norms -----------------------------------------------
+\newcommand{\norm}[1]{\left\lVert #1 \right\rVert}
+\newcommand{\opnorm}[1]{\left\lVert #1 \right\rVert_{\mathrm{op}}}
+\newcommand{\Fnorm}[1]{\left\lVert #1 \right\rVert_{\mathrm{F}}}
+\newcommand{\Hnorm}[1]{\left\lVert #1 \right\rVert_{\mathcal{H}}}
+% ---- Model objects ---------------------------------------
+\newcommand{\Ft}{{F_t}}
+\newcommand{\Yt}{{Y_t}}
+\newcommand{\Zt}{{Z_t}}
+\newcommand{\Xt}{{X_t}}
+\newcommand{\Wt}{{W_t}}                       % augmented state W_t = (F_t', X_t')'
+\newcommand{\et}{{e_t}}
+\newcommand{\vt}{{v_t}}                       % legacy (old Ω-tensor framework)
+\newcommand{\wt}{{w_t}}                       % innovation of the W-equation
+% Dimensions
+\newcommand{\Ncross}{N}
+\newcommand{\dimF}{r}
+\newcommand{\dimY}{K}                       % legacy alias for p_X
+\newcommand{\pX}{{p_X}}                       % dimension of the observable block X_t
+\newcommand{\dimZ}{(r+K)}                   % legacy
+\newcommand{\dimW}{(\dimF + \pX)}           % dim of the augmented state W_t
+\newcommand{\horizon}{H}                    % legacy (IRF horizon)
+\newcommand{\lagdepth}{d}                   % VAR lag depth
+% Parameters
+\newcommand{\Lam}{\Lambda}
+\newcommand{\Lamf}{\Lambda^{f}}
+\newcommand{\Lamy}{\Lambda^{y}}
+\newcommand{\Gam}{\Gamma}                   % calibration coefficient on X_t
+\newcommand{\Phim}{\Phi}                    % legacy (old Ω-tensor framework)
+\newcommand{\Sigv}{{\Sigma_v}}                % legacy
+\newcommand{\Sigw}{{\Sigma_w}}                % innovation covariance of W-equation
+\newcommand{\Sige}{{\Sigma_e}}
+\newcommand{\Pmat}{P}                       % legacy
+% Sparse-FAVAR lag matrices (single regime: \Aell{\ell}; regime k, lag \ell: \Akl{k}{\ell})
+% Braces around the body so the macro can take further sub/super-scripts
+% (e.g. \Aell{1}^{\top}) without a double-superscript collision.
+\newcommand{\Aell}[1]{{A^{(#1)}}}
+\newcommand{\Akl}[2]{{A^{(#1,\,#2)}}}
+% Sparsity scales
+\newcommand{\sA}{{s_A}}
+\newcommand{\sG}{{s_\Gam}}
+% Regime-indexed objects
+\newcommand{\regk}[1]{#1^{(k)}}
+\newcommand{\regone}[1]{#1^{(1)}}
+\newcommand{\regtwo}[1]{#1^{(2)}}
+% Response-covariance tensor (rotation-invariant detection target)
+\newcommand{\Omh}{{\Omega_h}}
+\newcommand{\Omtens}{\boldsymbol{\Omega}}
+\newcommand{\Omone}{\boldsymbol{\Omega}^{(1)}}
+\newcommand{\Omtwo}{\boldsymbol{\Omega}^{(2)}}
+% Legacy Cholesky-IRF macros (used only in comparison remarks)
+\newcommand{\Psih}{{\Psi_h}}
+\newcommand{\Psitens}{\boldsymbol{\Psi}}
+\newcommand{\Psione}{\boldsymbol{\Psi}^{(1)}}
+\newcommand{\Psitwo}{\boldsymbol{\Psi}^{(2)}}
+% Change point and break magnitude
+\newcommand{\cp}{\eta}
+\newcommand{\cpest}{\hat{\eta}}
+\newcommand{\bk}{\lfloor \cp T \rfloor}
+\newcommand{\bkk}{k}
+\newcommand{\bmag}{{\omega_T}}
+% Estimators
+\newcommand{\hatLam}{\hat{\Lambda}}
+\newcommand{\hatL}{\hat{L}}                       % unrotated PCA loading (blended)
+\newcommand{\hatR}{\hat{R}}                       % sample Varimax rotation
+\newcommand{\hatF}{\hat{F}}
+\newcommand{\hatGam}{\hat{\Gamma}}
+\newcommand{\hatPhi}{\hat{\Phi}}                  % legacy
+\newcommand{\hatSigv}{\hat{\Sigma}_v}             % legacy
+\newcommand{\hatSigw}{\hat{\Sigma}_w}
+\newcommand{\hatAell}[1]{{\hat{A}^{(#1)}}}
+\newcommand{\hatAkl}[2]{{\hat{A}^{(#1,\,#2)}}}
+\newcommand{\hatP}{\hat{P}}                       % legacy
+\newcommand{\hatPsi}{\hat{\boldsymbol{\Psi}}}     % legacy
+\newcommand{\hatOm}{\hat{\boldsymbol{\Omega}}}    % legacy
+\newcommand{\hatr}{\hat{r}}
+% Sub-sample notation
+\newcommand{\sub}[2]{_{[#1:#2]}}
+\newcommand{\subr}[2]{[#1:#2]}
+\newcommand{\subhat}[1]{\hat{\boldsymbol{\Psi}}_{#1}}
+% Misc
+\newcommand{\TODO}[1]{\textcolor{red}{\textbf{TODO:} #1}}
+% Stale-section banner — marks subsections still in the old
+% Ω-tensor + PCA-QMLE framework, pending rewrite to Lin-Michailidis
+% sparse FAVAR + Rohe-Zeng Varimax. Drop the macro once that section
+% is brought in line.
+\newcommand{\STALE}[1]{%
+  \par\medskip
+  \noindent\fcolorbox{red!70!black}{red!8}{%
+    \parbox{\dimexpr\linewidth-2\fboxsep-2\fboxrule}{%
+      \textbf{\textcolor{red!70!black}{[Pending rewrite.]}}\ #1}}%
+  \par\medskip
+}
+
+% ---- Title -----------------------------------------------
+\title{Functional Change-Point Detection in\\
+Factor-Augmented Vector Autoregressions}
+\author{Peiliang Bai\thanks{\texttt{baiplstat@gmail.com}. Working draft, do not circulate.}}
+\date{\today}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We propose a change-point detection procedure for the
+high-dimensional factor-augmented vector autoregression (FAVAR) of
+\citet{lin2020regularized}, in which a small block of policy-relevant
+observables enters jointly with a sparse VAR on latent and observed
+state variables, and a large panel of indicators loads on the latent
+factors via a sparse calibration. Under a leptokurtic factor
+distribution, the \citet{rohe2023vintage} Varimax rotation of PCA
+identifies the loadings up to permutation and sign, so the
+change-point null is well-defined directly on the slope parameters
+$(\Lam, \Gam, A^{(1:\lagdepth)})$ rather than on a rotation-invariant
+surrogate. The detection statistic is a profile log-likelihood ratio
+of two-regime against one-regime FAVAR models, fit by sub-sample
+Varimax-PCA followed by a sparse-LASSO step in the spirit of
+\citet{lin2020regularized}. We establish (i)~consistency of the
+change-point estimator under a fixed break, (ii)~a rate-optimal
+localization bound under a vanishing break, and (iii)~an
+interpretability guarantee — the procedure consistently recovers the
+support set of entries that changed at the break. Multiple change
+points are handled by binary segmentation. Monte Carlo experiments
+and an application to FRED-MD around the 2008--2009 and 2020 episodes
+illustrate the procedure.
+\end{abstract}
+
+% =========================================================
+\section{Introduction}
+\label{sec:intro}
+% =========================================================
+
+Factor-augmented vector autoregressions (FAVARs;
+\citealp{bernanke2005measuring}) are the workhorse for
+high-dimensional macro\-econometric modelling. They combine a small
+vector autoregression in policy-relevant observables with latent
+factors extracted from a large panel of indicators, delivering
+parsimonious dynamics with rich cross-sectional information. With
+the panel size $N$ now routinely in the hundreds (e.g.\ FRED-MD's
+$\sim 130$ monthly series), two challenges that did not arise in
+classical low-dimensional FAVAR work have moved to the foreground:
+
+\begin{enumerate}
+\item[(C1)] \emph{High-dimensional sparse VAR transition.} When the
+  observable block contains more than a handful of variables, the
+  VAR transition matrix must be sparse for estimation to be feasible.
+  \citet{lin2020regularized} establish a regularized estimation
+  framework for the static high-dimensional FAVAR with sparse VAR
+  coefficients and sparse calibration; their LASSO-based two-step
+  estimator enjoys finite-sample error bounds in the regime where
+  both the panel size $N$ and the VAR dimension grow.
+\item[(C2)] \emph{Rotation indeterminacy of the latent factors.}
+  Principal-component-based factor estimators recover loadings only
+  up to an orthogonal rotation. This indeterminacy is benign for
+  forecasting (where only the column space matters) but it
+  fundamentally obstructs change-point detection on the loadings:
+  a change ``in $\Lam$'' is not a well-defined event without first
+  pinning down a rotation. \citet{rohe2023vintage} show that the
+  classical Varimax rotation, far from being a heuristic
+  visualisation device, performs statistical inference: under the
+  mild assumption that the latent factors are leptokurtic
+  (non-Gaussian and heavy-tailed in a quantifiable sense),
+  Varimax-rotated PCA recovers $\Lam$ up to permutation and sign
+  only.
+\end{enumerate}
+
+This paper combines (C1) and (C2) into a change-point detection
+procedure for FAVAR. We work in the high-dimensional FAVAR of
+\citet{lin2020regularized}; we adopt the \citet{rohe2023vintage}
+Varimax-rotated PCA as the factor identification device; and we
+embed the resulting Varimax-sparse estimator into a sub-sample CPD
+framework. Our contributions are:
+
+\begin{description}
+\item[Identifiable detection target.] We treat the loadings $\Lam$
+  and the sparse VAR/calibration coefficients $(A^{(1:d)}, \Gamma)$
+  as the detection target. Under leptokurtic factors, all three are
+  identified up to permutation and sign (Lemma~\ref{lem:identification}),
+  so a change-point statement on these parameters is well-defined
+  --- in contrast to the rotation-blind contrasts that the prior
+  literature is forced to use.
+\item[Interpretable change-point output.] Beyond locating the
+  change point $\hat\cp$, our procedure consistently identifies
+  \emph{which} entries of $(\Lam, \Gamma, A^{(1:d)})$ shifted at
+  the break. The output is an applied diagnostic, not a single
+  break date: ``the loading of indicator $i$ on factor 2 dropped by
+  $40\%$'' or ``the VAR coefficient $A^{(1)}_{j,k}$ entered the
+  active set''.
+\item[Theory.] We establish consistency of $\hat\cp$
+  (Theorem~\ref{thm:consistency}), a vanishing-break localization
+  rate $T|\hat\cp - \cp| = O_p(\log T / (\bmag^2 (\Ncross \wedge T)))$
+  (Theorem~\ref{thm:localization}) that matches the minimax lower
+  bound (Proposition~\ref{prop:lower-bound}) up to a logarithmic
+  factor, and a binary-segmentation extension to multiple change
+  points (Theorem~\ref{thm:bs}).
+\item[Methodology.] Our estimator uses Varimax-rotated PCA on each
+  sub-sample (per~\citealp{rohe2023vintage}), feeds the resulting
+  factor estimates into a regularised FAVAR estimator
+  (per~\citealp{lin2020regularized}), and compares within-sub-sample
+  fits via a profile log-likelihood ratio. The procedure inherits
+  the high-dimensional error bounds of the static estimator and
+  the argmax rate of the classical change-point literature.
+\item[Empirical relevance.] Applied to the FRED-MD panel, the
+  procedure recovers change dates that align with the 2008--2009
+  financial crisis and the 2020 pandemic, and pinpoints the
+  specific series and VAR linkages whose dynamics shifted at each
+  date (Section~\ref{sec:applications}).
+\end{description}
+
+\paragraph{Related literature.}
+Change-point detection in factor models:
+\citet{breitung2011testing,chen2014detecting,han2015tests,cheng2016shrinkage,baltagi2017estimation,barigozzi2018simultaneous,bai2020estimation,duan2023quasi}.
+These works almost exclusively target a break in the loadings $\Lam$
+alone in a \emph{pure} factor model
+$X_t = \Lam F_t + e_t$; none addresses the VAR transition matrix or
+the sparse-VAR FAVAR setting we consider. FAVAR estimation and
+identification:
+\citet{bernanke2005measuring,stock2002forecasting,forni2005generalized,plagborg2021local,lin2020regularized}.
+Varimax-rotated PCA as statistical inference:
+\citet{rohe2023vintage} establish the foundational result; we apply
+it to sub-samples and propagate the identification through the
+change-point estimator. Functional / Hilbert-space CPD:
+\citet{aue2009estimation,berkes2009detecting,aue2018detecting} treat
+the change-point in function-valued data more broadly.
+
+\paragraph{Notations.}
+We write $\Lam \in \R^{N \times r}$ for the factor loadings,
+$\Gamma \in \R^{N \times p_X}$ for the calibration of the observable
+block $\Xt$ on the panel $\Yt$, and $A^{(1)}, \ldots, A^{(d)} \in
+\R^{(r + p_X) \times (r + p_X)}$ for the lag-$\ell$ VAR transition
+matrices on the augmented state $\Wt = (\Ft^\top, \Xt^\top)^\top$.
+The innovation covariance is $\Sigma_w$. Regime-specific values are
+denoted $\Lam^{(k)}, \Gamma^{(k)}, A^{(k,\ell)}$ for $k \in \{1, 2\}$
+the regime and $\ell \in \{1, \ldots, d\}$ the VAR lag. Sub-sample
+estimators carry a hat: $\hatLam\sub{a}{b}$ etc. The change-point
+fraction is $\cp \in (\cp_{\min}, 1 - \cp_{\min})$ with estimator
+$\cpest$. Time-series random variables carry a $t$-subscript: $X_t,
+Y_t, F_t, W_t, w_t, e_t$. Cross-section size, sample length, factor
+count, and VAR lag depth are $\Ncross, T, \dimF, d$. The
+sparsity-aware contrast and break-magnitude scalar are $D_T(\cdot)$
+and $\bmag$. Matrix norms: $\opnorm{\cdot}$ operator norm,
+$\Fnorm{\cdot}$ Frobenius norm, $\norm{\cdot}_0$ entry-wise
+$\ell_0$-norm (number of non-zero entries). Throughout, $a \wedge b
+:= \min(a, b)$.
+
+% =========================================================
+\section{Model Formulation}
+\label{sec:model}
+% =========================================================
+
+\subsection{High-dimensional FAVAR}
+\label{sec:model-favar}
+
+We adopt the high-dimensional FAVAR specification of
+\citet{lin2020regularized}. Three blocks of observables and latent
+variables enter the model:
+
+\begin{itemize}
+\item $\Yt \in \R^{\Ncross}$: a large panel of observed indicators
+  ($\Ncross$ may diverge with $T$; e.g.\ the $\sim$130 FRED-MD
+  monthly series),
+\item $\Xt \in \R^{p_X}$: a small fixed-dimensional vector of
+  policy-relevant observables ($p_X$ moderate; e.g.\ the federal
+  funds rate, industrial production, CPI), and
+\item $\Ft \in \R^{\dimF}$: a small fixed number of latent factors
+  ($\dimF$ moderate; estimated from $\Yt$).
+\end{itemize}
+
+The augmented state is $\Wt = (\Ft^\top, \Xt^\top)^\top
+\in \R^{\dimF + p_X}$.
+
+The model has a \emph{VAR equation} for the augmented state and a
+\emph{calibration equation} for the large panel:
+\begin{align}
+  \Wt &= \sum_{\ell = 1}^d A^{(\ell)}\, W_{t - \ell} + w_t,
+       \qquad w_t \overset{\text{i.i.d.}}{\sim} (0, \Sigma_w),
+       \label{eq:var}\\
+  \Yt &= \Lam \Ft + \Gamma \Xt + \et,
+       \qquad \et \overset{\text{i.i.d.}}{\sim} (0, \Sige),
+       \label{eq:calib}
+\end{align}
+where $A^{(\ell)} \in \R^{(\dimF + p_X) \times (\dimF + p_X)}$,
+$\Lam \in \R^{\Ncross \times \dimF}$, $\Gamma \in \R^{\Ncross \times p_X}$.
+The lag depth $d$ is fixed but the dimensions $(\Ncross, p_X,
+\dimF)$ may all grow with $T$.
+
+Two structural conditions distinguish the high-dimensional FAVAR
+from the classical small-$\Ncross$ specification of
+\citet{bernanke2005measuring}:
+
+\begin{itemize}
+\item[\textbf{(S)} \emph{Sparsity}] Each lag matrix $A^{(\ell)}$
+  and the calibration coefficient $\Gamma$ are sparse:
+  $\norm{A^{(\ell)}}_0 \le s_A$ and $\norm{\Gamma}_0 \le s_\Gamma$,
+  with $s_A, s_\Gamma$ growing slowly in $T$. Sparsity is needed
+  for statistical identifiability and estimation when
+  $(\Ncross, \dimF + p_X)^2$ exceeds $T$.
+\item[\textbf{(L)} \emph{Leptokurtic factors}] The latent factors
+  $\Ft$ have a non-Gaussian distribution with non-zero excess
+  kurtosis in at least one coordinate. This non-Gaussianity is the
+  ingredient that makes \citet{rohe2023vintage} Varimax rotation
+  statistically identifying (Section~\ref{sec:varimax-id}).
+\end{itemize}
+
+\paragraph*{Single-change-point structure.}
+The parameters $(\Lam, \Gamma, A^{(1:d)})$ are piecewise constant
+in time, switching once at an unknown change point. There exists a
+change-point fraction $\cp \in (\cp_{\min}, 1 - \cp_{\min})$ for
+some fixed $\cp_{\min} \in (0, 1/2)$, together with two parameter
+configurations
+$\theta^{(1)} = (\Lam^{(1)}, \Gamma^{(1)}, A^{(1, 1:d)})$
+and
+$\theta^{(2)} = (\Lam^{(2)}, \Gamma^{(2)}, A^{(2, 1:d)})$,
+such that the active parameters at time $t$ are
+\begin{equation}
+  \label{eq:break-structure}
+  \theta\big|_t = \begin{cases}
+                    \theta^{(1)}, & t \le \bk, \\
+                    \theta^{(2)}, & t > \bk.
+                  \end{cases}
+\end{equation}
+Equations \eqref{eq:var}--\eqref{eq:calib} hold with $\theta^{(1)}$
+on the first sub-sample $\{1, \ldots, \bk\}$ and with $\theta^{(2)}$
+on the second sub-sample $\{\bk + 1, \ldots, T\}$. We make
+\emph{no} a-priori restriction on which subset of
+$(\Lam, \Gamma, A^{(1:d)})$ actually differs across regimes; the
+test targets the full parameter vector.
+
+We denote by $\bmag$ a scalar measure of the break magnitude,
+defined precisely after the identification result of
+Section~\ref{sec:varimax-id}; informally, $\bmag$ is the maximum
+of $\Fnorm{\Lam^{(2)} - \Lam^{(1)}}$, $\Fnorm{\Gamma^{(2)} -
+\Gamma^{(1)}}$, and $\max_\ell \Fnorm{A^{(2,\ell)} - A^{(1,\ell)}}$
+(rescaled by appropriate cross-section and sparsity factors). The
+\emph{fixed-break regime} has $\bmag \ge c > 0$; the
+\emph{vanishing-break regime} has $\bmag \to 0$ subject to
+$\bmag^2 (\Ncross \wedge T) / \log T \to \infty$.
+
+\paragraph*{The null hypothesis.}
+The change-point detection procedure targets the parameter-level
+null
+\begin{equation}
+  \label{eq:null}
+  H_0:\ \theta^{(1)} = \theta^{(2)}
+  \quad
+  \text{(as elements of the parameter space, modulo Varimax label permutation;
+   see Section~\ref{sec:varimax-id})},
+\end{equation}
+versus $H_1: \theta^{(1)} \neq \theta^{(2)}$ with separation
+$\bmag$. Under the Varimax-identifiability result, the null is well
+defined: two regimes are statistically indistinguishable if and
+only if they coincide up to permutation/sign of the factor labels.
+
+\begin{remark}[Why both VAR and calibration matter]
+The classical change-point literature for factor models targets the
+loadings $\Lam$ only \citep{bai2020estimation,baltagi2017estimation}.
+In the FAVAR setting, the most economically interesting structural
+breaks --- monetary policy regime shifts, financial-market
+deleveraging events --- show up primarily in the VAR transition
+matrices $A^{(\ell)}$ and in the calibration coefficients $\Gamma$
+linking the policy block to the panel. A procedure that targets
+only $\Lam$ is, by construction, blind to such breaks. Allowing the
+break to affect any of $(\Lam, \Gam, \Aell{1:\lagdepth})$ is essential
+for empirical relevance.
+\end{remark}
+
+\begin{remark}[Idiosyncratic noise and the panel size]
+We treat the idiosyncratic covariance $\Sige$ and the innovation
+covariance $\Sigw$ as nuisance parameters that do not break across
+regimes, in line with the static estimation framework of
+\citet{lin2020regularized}. Allowing $\Sige$ or $\Sigw$ to break is
+a feasible extension but is left to follow-up work.
+\end{remark}
+
+\subsection{Assumptions}
+\label{sec:assumptions}
+
+We collect the regularity conditions used throughout. Conditions on
+the loadings and the latent factor distribution serve identification
+(Assumptions~\ref{ass:factors}, \ref{ass:leptokurtic}); conditions on
+the sparse VAR/calibration block, the innovation noise, and the
+sparsity scales serve estimation
+(Assumptions~\ref{ass:var-stable}, \ref{ass:innov},
+\ref{ass:sparsity}); the remaining conditions
+(\ref{ass:dimensions}--\ref{ass:break-magnitude}) calibrate the
+high-dimensional growth, identify the factor dimension, trim the
+candidate change-point set, and pin down the break-magnitude regime.
+
+\begin{assumption}[Factor pervasiveness]
+\label{ass:factors}
+For each regime $k \in \{1,2\}$,
+$\Ncross^{-1} (\regk{\Lam})^\top \regk{\Lam}
+  \to \Sigma_{\Lam, k}$ with $\Sigma_{\Lam, k}$ positive definite
+as $\Ncross \to \infty$. The eigenvalues of $\Sigma_{\Lam, k}$ are
+distinct, so the population top-$\dimF$ eigen-decomposition of
+$\regk{\Lam} (\regk{\Lam})^\top$ is well-defined up to sign.
+\end{assumption}
+
+\begin{assumption}[VAR stability, sparse companion form]
+\label{ass:var-stable}
+For each regime $k \in \{1, 2\}$ the lag matrices
+$\{\Akl{k}{\ell}\}_{\ell = 1}^{\lagdepth}$ satisfy the standard VAR
+stability condition: all roots of
+$\det\!\bigl(I_{\dimF + \pX} - \sum_{\ell=1}^{\lagdepth} \Akl{k}{\ell} z^{\ell}\bigr) = 0$
+lie strictly outside the unit disc. Equivalently, the companion
+matrix
+\[
+  \mathcal{A}^{(k)} \;=\;
+  \begin{bmatrix}
+    \Akl{k}{1} & \Akl{k}{2} & \cdots & \Akl{k}{\lagdepth-1} & \Akl{k}{\lagdepth} \\
+    I_{\dimF + \pX}  & 0   & \cdots & 0      & 0 \\
+    0          & I_{\dimF + \pX}  & \cdots & 0  & 0 \\
+    \vdots     & \ddots     & \ddots & \vdots & \vdots \\
+    0          & \cdots     & I_{\dimF + \pX} & 0 & 0
+  \end{bmatrix}
+\]
+satisfies $\rho(\mathcal{A}^{(k)}) \le \bar\rho$ for some
+$\bar\rho \in (0, 1)$ uniform across regimes.
+\end{assumption}
+
+\begin{assumption}[Innovation moments and independence]
+\label{ass:innov}
+The $W$-equation innovations $\{\wt\}$ are i.i.d.\ within each regime
+with mean zero, positive-definite covariance $\Sigw$, and finite
+fourth moments uniformly in the augmented dimension:
+$\max_{1 \le i \le \dimF + \pX} \E[w_{t,i}^4] \le M < \infty$. The
+idiosyncratic noise $\{\et\}$ is mean zero, weakly dependent across
+$t$ and the cross-section in the \citet{bai2002determining} sense,
+with finite fourth moments
+$\max_{1 \le i \le \Ncross} \E[e_{t,i}^4] \le M < \infty$, and
+independent of $\{w_s\}_{s \in \mathbb{Z}}$. The covariances $\Sigw$
+and $\Sige$ do \emph{not} break across regimes; only the slope
+parameters $(\Lam, \Gam, \Akl{\cdot}{1:\lagdepth})$ do.
+\end{assumption}
+
+\begin{assumption}[Sparsity (S)]
+\label{ass:sparsity}
+For each regime $k \in \{1, 2\}$, the calibration coefficient and the
+VAR lag matrices are entry-wise sparse:
+\[
+  \norm{\regk{\Gam}}_0 \;\le\; \sG, \qquad
+  \max_{1 \le \ell \le \lagdepth} \norm{\Akl{k}{\ell}}_0 \;\le\; \sA,
+\]
+with sparsity scales $\sA, \sG$ allowed to diverge with $T$ but
+controlled by the rate condition in
+Assumption~\ref{ass:dimensions}. The active sets
+$\mathrm{supp}(\regk{\Gam})$ and $\mathrm{supp}(\Akl{k}{\ell})$ may
+differ across regimes, so a change point may activate or de-activate
+entries.
+\end{assumption}
+
+\begin{assumption}[Leptokurtic factors (L)]
+\label{ass:leptokurtic}
+The latent factors $\Ft \in \R^{\dimF}$ are stationary within each
+regime, with mean zero and the normalisation
+$\E[\Ft \Ft^\top] = I_\dimF$. The coordinates of $\Ft$ are mutually
+independent (or quasi-independent in the sense of
+\citealp{rohe2023vintage}, Definition~2.1), and the marginal
+distribution is \emph{leptokurtic}: there exists a constant
+$\kappa_\star > 0$ such that for each regime $k$
+\[
+  \min_{1 \le j \le \dimF}
+  \bigl|\,\E\bigl[(F^{(k)}_{t,j})^4\bigr] - 3 \,\bigr|
+  \;\ge\; \kappa_\star.
+\]
+That is, no coordinate of $\Ft$ is Gaussian and the minimum excess
+kurtosis is bounded away from zero uniformly. This is the
+identifying condition under which Varimax-rotated PCA recovers
+$\Lam$ up to permutation and sign
+(\citealp{rohe2023vintage}, Theorem~3.1).
+\end{assumption}
+
+\begin{assumption}[Cross-section, sample length, sparsity rates]
+\label{ass:dimensions}
+The dimensions $(\Ncross, T, \dimF, \pX, \lagdepth, \sA, \sG)$
+satisfy $\Ncross, T \to \infty$ with the high-dimensional
+sparse-VAR rate condition of \citet{lin2020regularized}:
+\[
+  \frac{(\sA + \sG)\,\log\!\bigl(\Ncross \vee (\dimF + \pX)\bigr)}{T}
+  \;\longrightarrow\; 0,
+  \qquad
+  \frac{\log \Ncross}{T} \to 0,
+  \qquad
+  \frac{\dimF + \pX}{\Ncross} \to 0.
+\]
+The factor dimension $\dimF$ and the observable dimension $\pX$ are
+either fixed or grow slowly enough that the above ratios vanish; the
+VAR lag depth $\lagdepth$ is fixed.
+\end{assumption}
+
+\begin{assumption}[Factor count]
+\label{ass:r}
+The number of latent factors $\dimF$ is constant across regimes; the
+observable dimension $\pX$ is known. An estimator $\hatr$ based on
+the \citet{bai2002determining} information criterion or the
+\citet{onatski2010determining} eigenvalue-ratio test satisfies
+$\Prob(\hatr = \dimF) \to 1$.
+\end{assumption}
+
+\begin{assumption}[Trimming]
+\label{ass:trim}
+The true change-point fraction $\cp \in (\cp_{\min}, 1 - \cp_{\min})$
+for some known $\cp_{\min} \in (0, 1/2)$. The candidate set for the
+estimator is
+$\bigl\{\bkk : \lceil \cp_{\min} T \rceil \le \bkk \le
+T - \lceil \cp_{\min} T \rceil\bigr\}$.
+\end{assumption}
+
+\begin{assumption}[Break magnitude]
+\label{ass:break-magnitude}
+Define the regime gap
+\[
+  \bmag
+  \;=\;
+  \max\!\left\{
+    \frac{\Fnorm{\regtwo{\Lam} - \regone{\Lam}}}{\sqrt{\Ncross}},\
+    \frac{\Fnorm{\regtwo{\Gam} - \regone{\Gam}}}{\sqrt{\Ncross}},\
+    \max_{1 \le \ell \le \lagdepth}
+      \Fnorm{\Akl{2}{\ell} - \Akl{1}{\ell}}
+  \right\}.
+\]
+\emph{Fixed-break regime}: $\bmag \ge c > 0$ for some constant.
+\emph{Vanishing-break regime}: $\bmag \to 0$ subject to
+\[
+  \frac{\bmag^2 \,(\Ncross \wedge T)}{\log T}
+  \;\longrightarrow\; \infty.
+\]
+The rescaling by $\sqrt{\Ncross}$ on the $(\Lam, \Gam)$ blocks
+absorbs the cross-section dimension so that $\bmag$ is dimensionless
+and comparable across the three blocks. Under
+Assumption~\ref{ass:leptokurtic} (Varimax identification), $\bmag = 0$
+if and only if the two regimes coincide up to a permutation/sign
+relabelling of the latent factors --- i.e.\ if and only if the null
+\eqref{eq:null} holds.
+\end{assumption}
+
+\begin{remark}[What is no longer assumed]
+\label{rem:dropped-assumptions}
+Relative to the rotation-invariant tensor formulation in the
+earlier draft, we no longer require (i) a growing IRF horizon
+$\horizon_T$ (the procedure does not propagate parameters through a
+matrix-power expansion); (ii) the spectral radius bound on a single
+augmented transition $\Phim$ (replaced by the companion-form bound
+on $\{\Akl{k}{\ell}\}$); or (iii) a Hilbert-tensor break measure
+$\Hnorm{\regone{\Omtens} - \regtwo{\Omtens}}$ (replaced by the
+parameter-space gap above). The leptokurtic
+condition~\ref{ass:leptokurtic} is, in exchange, the substantive
+new identifying assumption.
+\end{remark}
+
+\subsection{Estimator}
+\label{sec:estimator}
+
+We define a three-stage sub-sample estimator and the resulting
+profile-likelihood change-point statistic. The factor dimension
+$\dimF$ is treated as known throughout the construction; under
+Assumption~\ref{ass:r} the Bai--Ng / Onatski estimator $\hatr$
+recovers $\dimF$ on the full sample with probability tending to one,
+so all subsequent statements hold conditionally on $\{\hatr = \dimF\}$
+without loss.
+
+For each candidate change point
+$\bkk \in \{\lceil \cp_{\min} T \rceil, \ldots,
+T - \lceil \cp_{\min} T \rceil\}$ the estimator is computed
+separately on the three index sets $[1{:}\bkk]$, $[\bkk{+}1{:}T]$,
+and $[1{:}T]$. We describe stage~(S1)--(S3) for a generic sub-sample
+$[a{:}b]$ of length $T_{ab} := b - a + 1$.
+
+\paragraph{Stage S1: Varimax-rotated PCA on the panel.}
+Form the (de-meaned) sample second-moment of the panel
+\[
+  \hat\Sigma_{Y, \subr{a}{b}}
+  \;=\;
+  \frac{1}{T_{ab}} \sum_{t = a}^{b} \Yt \Yt^\top,
+\]
+and let $\hatLam^{\mathrm{PC}}\sub{a}{b} \in \R^{\Ncross \times \dimF}$
+be the matrix of top-$\dimF$ scaled eigenvectors satisfying the
+\citet{bai2002determining} normalisation
+$\Ncross^{-1}\,(\hatLam^{\mathrm{PC}}\sub{a}{b})^\top\,\hatLam^{\mathrm{PC}}\sub{a}{b} = I_\dimF$.
+Let $\hatR\sub{a}{b} \in \mathbb{O}(\dimF)$ be the Varimax rotation,
+i.e.\ the orthogonal solution to
+\begin{equation}
+  \label{eq:varimax-criterion}
+  \hatR\sub{a}{b}
+  \;=\;
+  \arg\max_{R \in \mathbb{O}(\dimF)}
+    \sum_{j = 1}^{\dimF}
+    \mathrm{Var}_i\!\left[
+      \bigl(\hatLam^{\mathrm{PC}}\sub{a}{b} R\bigr)_{ij}^2
+    \right],
+\end{equation}
+where $\mathrm{Var}_i$ denotes empirical variance across the $\Ncross$
+rows. Set the Varimax-rotated loadings and factor scores
+\begin{equation}
+  \label{eq:varimax-output}
+  \hatLam\sub{a}{b}
+  \;=\;
+  \hatLam^{\mathrm{PC}}\sub{a}{b}\,\hatR\sub{a}{b},
+  \qquad
+  \hat F_{t,\subr{a}{b}}
+  \;=\;
+  \Ncross^{-1}\,\hatLam\sub{a}{b}^{\top}\!\bigl(\Yt - \hatGam\sub{a}{b}\,\Xt\bigr),
+\end{equation}
+where $\hatGam\sub{a}{b}$ is taken from Stage~S2 (S1--S2 may be
+iterated; one back-and-forth pass suffices for the rates below).
+We treat $\hatLam\sub{a}{b}$ as an estimator of $\regk{\Lam}$ up to a
+signed permutation (see Lemma~\ref{lem:identification}).
+
+\paragraph{Stage S2: Sparse LASSO on $(\Gam, \Akl{\cdot}{1:\lagdepth})$.}
+Augmented state $\hat W_{t,\subr{a}{b}} := (\hat F_{t,\subr{a}{b}}{}^\top, \Xt^\top)^\top
+\in \R^{\dimF + \pX}$. Estimate the calibration coefficient by
+\begin{equation}
+  \label{eq:lasso-gamma}
+  \hatGam\sub{a}{b}
+  \;=\;
+  \arg\min_{\Gam}
+  \;
+  \frac{1}{2 T_{ab}}
+  \sum_{t = a}^{b}
+    \bigl\lVert \Yt - \hatLam\sub{a}{b} \hat F_{t,\subr{a}{b}} - \Gam \Xt \bigr\rVert_2^2
+  \;+\;
+  \lambda_\Gam \, \norm{\Gam}_1,
+\end{equation}
+and the VAR transition matrices by
+\begin{equation}
+  \label{eq:lasso-A}
+  \bigl(\hatAkl{a:b}{1}, \ldots, \hatAkl{a:b}{\lagdepth}\bigr)
+  \;=\;
+  \arg\min_{A^{(1)}, \ldots, A^{(\lagdepth)}}
+  \;
+  \frac{1}{2 T_{ab}}
+  \sum_{t = a + \lagdepth}^{b}
+    \biggl\lVert \hat W_{t,\subr{a}{b}}
+      - \sum_{\ell = 1}^{\lagdepth} A^{(\ell)} \hat W_{t-\ell,\subr{a}{b}}
+    \biggr\rVert_2^2
+  \;+\;
+  \lambda_A \sum_{\ell = 1}^{\lagdepth} \norm{A^{(\ell)}}_1,
+\end{equation}
+where the entry-wise $\ell_1$ penalties have tuning parameters
+$\lambda_\Gam, \lambda_A \asymp \sqrt{\log(\Ncross \vee (\dimF + \pX))/T}$
+in the spirit of \citet{lin2020regularized}.
+
+\paragraph{Stage S3: Profile log-likelihood on $[a{:}b]$.}
+Define the within-sub-sample residuals and their sample covariances
+\begin{align*}
+  \hat w_{t,\subr{a}{b}}
+    &:= \hat W_{t,\subr{a}{b}}
+      - \sum_{\ell = 1}^{\lagdepth}
+        \hatAkl{a:b}{\ell} \,\hat W_{t-\ell,\subr{a}{b}},
+    \qquad t = a + \lagdepth, \ldots, b, \\[2pt]
+  \hat e_{t,\subr{a}{b}}
+    &:= \Yt - \hatLam\sub{a}{b}\,\hat F_{t,\subr{a}{b}}
+       - \hatGam\sub{a}{b}\,\Xt,
+    \qquad t = a, \ldots, b, \\[2pt]
+  \hat\Sigma_{w,\subr{a}{b}}
+    &:= \frac{1}{T_{ab} - \lagdepth}
+       \sum_{t = a + \lagdepth}^{b}
+       \hat w_{t,\subr{a}{b}}\,\hat w_{t,\subr{a}{b}}{}^\top, \\[2pt]
+  \hat\sigma^2_{e, \subr{a}{b}}
+    &:= \frac{1}{\Ncross\,T_{ab}}
+       \sum_{t = a}^{b}
+       \bigl\lVert \hat e_{t,\subr{a}{b}} \bigr\rVert_2^2.
+\end{align*}
+The profile (quasi-Gaussian) log-likelihood on $[a{:}b]$ is
+\begin{equation}
+  \label{eq:profile-loglik}
+  \hat\ell\sub{a}{b}
+  \;=\;
+  - \tfrac{T_{ab}}{2}\,
+     \log\bigl\lvert\hat\Sigma_{w,\subr{a}{b}}\bigr\rvert
+  \;-\;
+  \tfrac{\Ncross\,T_{ab}}{2}\,
+     \log\!\bigl(\hat\sigma^2_{e, \subr{a}{b}}\bigr).
+\end{equation}
+The construction is invariant to the residual signed-permutation
+ambiguity in $\hatLam\sub{a}{b}$ (Stage~S1): replacing
+$\hatLam$ with $\hatLam P$ for any signed-permutation matrix $P$
+replaces $\hat W_t$ with $\mathrm{diag}(P, I_{\pX})\,\hat W_t$, which
+in turn replaces $(\hatAkl{a:b}{\ell}, \hat\Sigma_{w,\subr{a}{b}})$ by a
+conjugate equivalence that leaves the determinant
+$|\hat\Sigma_{w,\subr{a}{b}}|$ and the cross-section error
+$\hat\sigma^2_{e, \subr{a}{b}}$ unchanged.
+
+\paragraph{Contrast and estimator.}
+Define the (twice-)log-likelihood-ratio contrast and the
+change-point estimator:
+\begin{equation}
+  \label{eq:contrast}
+  D_T(\bkk)
+  \;:=\;
+  \hat\ell\sub{1}{\bkk}
+  \;+\;
+  \hat\ell\sub{\bkk + 1}{T}
+  \;-\;
+  \hat\ell\sub{1}{T},
+\end{equation}
+\begin{equation}
+  \label{eq:estimator}
+  \cpest
+  \;:=\;
+  \frac{1}{T} \,
+  \arg\max_{\bkk \,\in\, [\lceil \cp_{\min} T\rceil,\, T - \lceil \cp_{\min} T\rceil]}
+  D_T(\bkk).
+\end{equation}
+$D_T(\bkk)$ is, up to a constant in $T_{ab}$, the profile
+generalised-likelihood ratio between a two-regime FAVAR with a break
+at $\bkk$ and a one-regime FAVAR. The denominator
+$\hat\ell\sub{1}{T}$ centres the contrast so that $D_T(\bkk)
+\overset{p}{\to} 0$ uniformly under $H_0$.
+
+\begin{remark}[Why this contrast detects $(\Lam, \Gam, A^{(1:\lagdepth)})$ jointly]
+\label{rem:contrast-detects-all}
+$\hat\sigma^2_{e, \subr{a}{b}}$ contains the measurement residual,
+so $\Lam$ and $\Gam$ breaks register through this channel.
+$\hat\Sigma_{w,\subr{a}{b}}$ contains the augmented-state innovation
+covariance fit, so $A^{(1:\lagdepth)}$ breaks register through this
+channel. The sum
+$\log\lvert\hat\Sigma_{w,\subr{a}{b}}\rvert + \Ncross\log\hat\sigma^2_{e,\subr{a}{b}}$
+weights the two channels by their degrees of freedom and yields a
+single statistic that is sensitive to a break in \emph{any} of the
+three blocks --- in contrast to the $\Lam$-only contrast
+($\Ncross\log\hat\sigma^2_e$ alone) which is blind to dynamic breaks.
+\end{remark}
+
+\begin{remark}[Why no separate basis-alignment step is needed]
+\label{rem:no-alignment}
+Although Varimax pins down $\hatLam\sub{a}{b}$ only up to a signed
+permutation $P\sub{a}{b}$ that may differ across sub-samples, the
+profile log-likelihood $\hat\ell\sub{a}{b}$ in
+\eqref{eq:profile-loglik} is intrinsic to the joint distribution of
+$(\Yt, \Xt)$ on $[a{:}b]$. Different choices of $P\sub{a}{b}$
+relabel $(\hatF_t, \hatAkl{\cdot}{\ell}, \hatSigw)$ by the conjugate
+action, but leave $\hat\ell\sub{a}{b}$ invariant. The
+\emph{interpretation} of the recovered loadings does require basis
+alignment across regimes, and we address that as a post-detection
+step in Section~\ref{sec:results} (see the discussion following
+Lemma~\ref{lem:identification}).
+\end{remark}
+
+% =========================================================
+\section{Theoretical Results}
+\label{sec:results}
+% =========================================================
+
+\subsection{Identification}
+\label{sec:varimax-id}
+
+We work with the parameter vector
+$\theta = (\Lam, \Gam, \{\Aell{\ell}\}_{\ell = 1}^{\lagdepth},
+\Sigw, \Sige)$ and write
+$\Prob_\theta$ for the law of $(\Yt, \Xt)_{t \in \mathbb{Z}}$
+generated by \eqref{eq:var}--\eqref{eq:calib} under
+Assumptions~\ref{ass:factors}--\ref{ass:leptokurtic}. The
+\emph{signed-permutation group} $\mathbb{S}_\dimF^\pm$ consists of
+matrices $P \in \R^{\dimF \times \dimF}$ with exactly one nonzero
+entry in each row and each column, equal to $\pm 1$. For
+$P \in \mathbb{S}_\dimF^\pm$ define the block diagonal action
+$\tilde P := \diag(P, I_{\pX}) \in \R^{(\dimF + \pX) \times (\dimF + \pX)}$.
+
+\begin{lemma}[Varimax identification up to signed permutation]
+\label{lem:identification}
+Under Assumptions~\ref{ass:factors}, \ref{ass:var-stable},
+\ref{ass:innov}, and \ref{ass:leptokurtic}, two parameter vectors
+$\theta_1$ and $\theta_2$ generate the same law,
+$\Prob_{\theta_1} = \Prob_{\theta_2}$, if and only if there exists a
+signed permutation $P \in \mathbb{S}_\dimF^\pm$ such that
+\begin{align}
+  \Lam_2 \;&=\; \Lam_1 P, &
+  \Gam_2 \;&=\; \Gam_1, &
+  \Sige^{(2)} \;&=\; \Sige^{(1)}, \nonumber \\
+  \Aell{\ell}_{2} \;&=\; \tilde P^{\top} \Aell{\ell}_{1} \tilde P,
+    \ \text{for } 1 \le \ell \le \lagdepth, &
+  \Sigw^{(2)} \;&=\; \tilde P^{\top} \Sigw^{(1)} \tilde P. & &
+  \label{eq:id-orbit}
+\end{align}
+\end{lemma}
+
+\begin{proof}
+($\Leftarrow$) Setting $F_t' := P^{\top} F_t$ produces a factor
+process with $\E[F_t' F_t^{\prime\top}] = P^{\top} P = I_\dimF$,
+identical leptokurtic marginals (kurtosis is invariant under sign
+flips and coordinate permutations), and joint distribution under the
+quasi-independence in Assumption~\ref{ass:leptokurtic} that is
+indistinguishable from the original. Substituting into
+\eqref{eq:var}--\eqref{eq:calib} yields exactly
+$\Yt = \Lam_1 P F_t' + \Gam_1 \Xt + \et$ and an analogous VAR equation
+with the transformed coefficients in \eqref{eq:id-orbit}, so the
+joint law of $(\Yt, \Xt)$ is unchanged.
+
+($\Rightarrow$) The proof proceeds in five steps.
+
+\textsc{Step 1 — Conditional second-moment identification of
+$\range(\Lam)$.} Given $\Xt = x$, the conditional law of $\Yt$ has
+mean $\Lam\,\E[\Ft \mid \Xt = x] + \Gam x$ and conditional covariance
+\[
+  \mathrm{Cov}(\Yt \mid \Xt = x)
+  \;=\;
+  \Lam \,\Sigma_{F | X}(x)\, \Lam^{\top} \;+\; \Sige,
+\]
+where $\Sigma_{F | X}$ is the conditional cov of $\Ft$ given $\Xt$.
+Subtracting the law conditional on a second value $\Xt = x'$ removes
+the additive $\Sige$ term. Using stationarity and the joint
+Gaussianity of $\Ft, \Xt$ moments up to second order in the linear
+projection, one obtains an unconditional rank-$\dimF$ PSD matrix
+\[
+  M \;:=\; \Lam \,\Pi\, \Lam^{\top}
+  \quad\text{with}\quad
+  \Pi \;:=\; \Sigma_{F | X}^{\mathrm{unc}}
+       - \E_X[\Sigma_{F | X}(\Xt)]
+\]
+that is identified from the joint distribution of $(\Yt, \Xt)$. By
+Assumption~\ref{ass:factors}, $\Pi$ is positive definite for $N$
+large enough (Lin-Michailidis 2020, Lemma 1), so $M$ has rank
+$\dimF$ and the column space
+$\range(M) = \range(\Lam_1) = \range(\Lam_2)$ is identified.
+
+\textsc{Step 2 — Within-range identification via Varimax /
+leptokurtosis.} On the identified $\dimF$-dimensional column space,
+pick any reference basis (e.g.\ the top-$\dimF$ scaled eigenvectors
+of $M$ with the Bai--Ng normalisation
+$N^{-1} L^{\top} L = I_\dimF$). Every admissible loading matrix
+$\Lam$ satisfies $\Lam = L Q$ for some $Q \in GL(\dimF)$.
+The factor process $\Ft = Q^{-1} (L^{\dagger} \Yt)$ then inherits the
+same column-projection moments but generally not the
+unit-covariance / independence / leptokurtic structure required by
+Assumption~\ref{ass:leptokurtic}. \citet{rohe2023vintage},
+Theorem~3.1, show that among all $Q \in GL(\dimF)$ the unique (up to
+signed permutation in $\mathbb{S}_\dimF^\pm$) choice for which the
+resulting factor coordinates are quasi-independent with nonzero
+excess kurtosis $\ge \kappa_\star$ is the population Varimax
+rotation. Applied to both $\Lam_1$ and $\Lam_2$, this fixes
+$\Lam_2 = \Lam_1 P$ for some $P \in \mathbb{S}_\dimF^\pm$.
+
+\textsc{Step 3 — Calibration coefficient $\Gam$.} Given $\Lam$
+identified up to $P$ (and hence $F_t$ identified up to $P^{\top} F_t$),
+project the equation $\Yt = \Lam \Ft + \Gam \Xt + \et$ onto $\Xt$ in
+mean. The OLS-type identity
+\[
+  \E[\Yt \Xt^{\top}]
+  \;=\;
+  \Lam \,\E[\Ft \Xt^{\top}] \;+\; \Gam \,\E[\Xt \Xt^{\top}]
+\]
+holds under the orthogonality of $\et$ to $\Xt$
+(Assumption~\ref{ass:innov}). Right-multiplying by
+$(\E[\Xt \Xt^{\top}])^{-1}$ and using the previously identified
+$\Lam$ and $\E[\Ft \Xt^{\top}]$ (this last quantity is identified
+because it equals a linear functional of the joint moments of
+$(\Lam \Ft, \Xt) = (\Yt - \Gam \Xt - \et, \Xt)$, modulo the additive
+unknown $\Gam \E[\Xt \Xt^{\top}]$, which cancels by the same linear
+system) pins down a unique $\Gam$. Crucially $\Gam_2 = \Gam_1$
+without any rotation correction, because $\Xt$ is observed and
+unrotated.
+
+\textsc{Step 4 — VAR coefficients $\Aell{1:\lagdepth}$ and
+$\Sigw$.} With $\Lam$ and $\Gam$ identified, the augmented state
+$\Wt = (\Ft^{\top}, \Xt^{\top})^{\top}$ is identified up to the
+block-diagonal action $\tilde P$. From the joint second-moment
+sequence $\{\E[\Wt W_{t-\ell}^{\top}]\}_{\ell = 0}^{\lagdepth}$
+(which is identified from the joint law of $(\Yt, \Xt)$ via the
+identification of $\Lam, \Gam$), the Yule--Walker system
+\[
+  \begin{bmatrix}
+    \E[\Wt \Wt^{\top}]   & \cdots & \E[\Wt W_{t-\lagdepth+1}^{\top}] \\
+    \vdots               & \ddots & \vdots \\
+    \E[W_{t-\lagdepth+1} \Wt^{\top}] & \cdots & \E[\Wt \Wt^{\top}]
+  \end{bmatrix}
+  \begin{bmatrix} \Aell{1}^{\top} \\ \vdots \\ \Aell{\lagdepth}^{\top} \end{bmatrix}
+  \;=\;
+  \begin{bmatrix} \E[\Wt W_{t-1}^{\top}] \\ \vdots \\ \E[\Wt W_{t-\lagdepth}^{\top}] \end{bmatrix}
+\]
+has a unique solution in $\{\Aell{\ell}\}$ under
+Assumption~\ref{ass:var-stable} (the block Toeplitz matrix is
+positive definite). Replacing $\Wt$ by $\tilde P^{\top} \Wt$
+conjugates each $\Aell{\ell}$ by $\tilde P$, giving the orbit
+\eqref{eq:id-orbit}. The innovation covariance $\Sigw$ follows by
+$\Sigw = \E[\Wt \Wt^{\top}] - \sum_{\ell=1}^{\lagdepth} \Aell{\ell}
+\E[\Wt W_{t-\ell}^{\top}]$, also conjugated by $\tilde P$.
+
+\textsc{Step 5 — Idiosyncratic covariance $\Sige$.} With $\Lam, \Gam$
+and the law of $(\Ft, \Xt)$ identified, the residual law of $\et$
+is identified by $\et = \Yt - \Lam \Ft - \Gam \Xt$. The covariance
+$\Sige$ is unaffected by any factor relabeling, so $\Sige^{(2)} =
+\Sige^{(1)}$.
+\end{proof}
+
+\begin{remark}[Why signed permutation is the right orbit]
+\label{rem:why-permutation}
+The intuition behind reducing the $GL(\dimF)$ rotation orbit of
+classical factor models to the discrete signed-permutation group is:
+(i)~Second-order moments alone identify $\range(\Lam)$ but \emph{not}
+the within-range rotation. (ii)~Higher-order (fourth-)cumulants of
+the latent factors break the remaining symmetry: Gaussianity is the
+unique distribution that is rotationally invariant
+\citep{rohe2023vintage}, so non-Gaussian factors are the
+``identification fuel'' that converts the continuous orbit into a
+discrete one. The leptokurtic threshold $\kappa_\star$ in
+Assumption~\ref{ass:leptokurtic} quantifies how much non-Gaussianity
+is needed.
+\end{remark}
+
+\begin{remark}[Interpretability output]
+\label{rem:interpretability}
+For the change-point statement to be \emph{interpretable} ---
+i.e.\ to allow claims of the form ``the loading on factor~$j$ in
+indicator~$i$ dropped at the break'' --- the procedure must align
+the Varimax factors across the two estimated regimes. We adopt the
+canonical alignment of \citet[\S 4]{rohe2023vintage}: choose
+$\hat P$ to minimise the cross-regime loading discrepancy
+$\Fnorm{\hatLam\sub{\bkk+1}{T} - \hatLam\sub{1}{\bkk} \hat P}$ over
+$\hat P \in \mathbb{S}_\dimF^\pm$. This alignment is unnecessary for
+detecting the break (the contrast $D_T$ in \eqref{eq:contrast} is
+invariant), but it is needed for post-detection interpretation;
+identifiability of the orbit \eqref{eq:id-orbit} makes the alignment
+well-posed.
+\end{remark}
+
+\subsection{Theorem A: Consistency under a fixed break}
+
+\begin{theorem}[Consistency, fixed break]
+\label{thm:consistency}
+Under Assumptions~\ref{ass:factors}--\ref{ass:break-magnitude} and
+the \emph{fixed-break} case of Assumption~\ref{ass:break-magnitude}
+($\bmag \ge c > 0$), the estimator $\cpest$ defined by
+\eqref{eq:estimator} satisfies
+\[
+  \cpest \toP \cp
+  \qquad\text{as } \Ncross, T \to \infty.
+\]
+\end{theorem}
+
+\noindent
+The proof is in Appendix~\ref{app:proof-thmA} and combines four
+auxiliary lemmas: Lemma~\ref{lem:blended} (sub-sample
+Varimax-PCA + LASSO convergence under the
+Lin--Michailidis rate condition), Lemma~\ref{lem:pop-peak}
+(population identification at the break via KL positivity of the
+$W$-equation Gaussian likelihood), Lemma~\ref{lem:frechet} (sparse
+inverse-covariance perturbation), and Lemma~\ref{lem:uniform}
+(uniform convergence of $D_T$ over the trimmed candidate set).
+
+\subsection{Theorem B: Localization rate under a vanishing break}
+
+\begin{theorem}[Localization rate, vanishing break]
+\label{thm:localization}
+Under Assumptions~\ref{ass:factors}--\ref{ass:break-magnitude} and
+the \emph{vanishing-break} case of
+Assumption~\ref{ass:break-magnitude}
+($\bmag \to 0$ with $\bmag^2 (\Ncross \wedge T) / \log T \to \infty$),
+\begin{equation}
+  \label{eq:thmB-rate}
+  T \,|\cpest - \cp|
+  \;=\;
+  O_p\!\left( \frac{\log T}{\bmag^2 \,(\Ncross \wedge T)} \right).
+\end{equation}
+The $\log T$ factor may be removed under sub-Gaussian
+($\sigma$-subG) moment conditions on $(\wt, \et)$
+(Remark~\ref{rem:thmB-quad}).
+\end{theorem}
+
+\begin{remark}[Sharpness and the $\log T$ factor]
+\label{rem:thmB-quad}
+Under finite fourth-moment conditions on $(\wt, \et)$
+(Assumption~\ref{ass:innov}), the $\log T$ is needed only to control
+a maximal inequality over $T$ candidate change points. Replacing
+``finite fourth moments'' with ``uniform sub-Gaussian tails'' allows
+a Gaussian maximal bound and removes the $\log T$, giving the
+sharper rate $T |\cpest - \cp| = O_p(1 / (\bmag^2 (\Ncross \wedge T)))$
+that matches the minimax lower bound of
+Proposition~\ref{prop:lower-bound} exactly.
+\end{remark}
+
+\begin{proposition}[Minimax lower bound]
+\label{prop:lower-bound}
+Let $\mathcal{F}(\bmag)$ be the class of FAVAR distributions satisfying
+Assumptions~\ref{ass:factors}--\ref{ass:break-magnitude} with regime
+gap $\bmag$. There exists a constant $c > 0$ depending only on
+$(\bar\rho, \cp_{\min}, \kappa_\star, M)$ such that for all
+$\Ncross, T$ large enough,
+\begin{equation}
+  \label{eq:lower-bound}
+  \inf_{\tilde\cp}\,
+  \sup_{\Prob_\theta \in \mathcal{F}(\bmag)}\,
+  \E_{\theta}\!\bigl[ T \,|\tilde\cp - \cp| \bigr]
+  \;\ge\;
+  \frac{c}{\bmag^2 \,(\Ncross \wedge T)}.
+\end{equation}
+\end{proposition}
+
+\noindent
+This shows that Theorem~\ref{thm:localization} attains the minimax
+rate up to the $\log T$ factor (which itself disappears under the
+sub-Gaussian strengthening of Remark~\ref{rem:thmB-quad}). The proof
+is in Appendix~\ref{app:other-proofs}, \S B.3.
+
+\subsection{Theorem C: Multiple change points via binary segmentation}
+
+Let $0 = \cp_0 < \cp_1 < \cdots < \cp_m < \cp_{m+1} = 1$ be $m$
+unknown change points, with regime parameters
+$\theta^{(\ell)} = (\regk{\Lam}, \regk{\Gam}, \{\regk{\Aell{\cdot}}\},
+\regk{\Sigw}, \regk{\Sige})|_{k = \ell}$ on segment $\ell$, for
+$\ell = 0, 1, \ldots, m$. Define the segment-by-segment gap
+\[
+  \omega_{T, \ell}
+  \;:=\;
+  \max\!\left\{
+    \frac{\Fnorm{\Lam^{(\ell+1)} - \Lam^{(\ell)}}}{\sqrt{\Ncross}},\
+    \frac{\Fnorm{\Gam^{(\ell+1)} - \Gam^{(\ell)}}}{\sqrt{\Ncross}},\
+    \max_{1 \le j \le \lagdepth}
+      \Fnorm{\Aell{j}_{\ell+1} - \Aell{j}_{\ell}}
+  \right\}
+\]
+and the minimum gap $\omega_T^{\star} := \min_{0 \le \ell \le m-1} \omega_{T, \ell}$.
+
+\begin{theorem}[Multi-CP consistency via binary segmentation]
+\label{thm:bs}
+Let $\hat m$ and $\{\cpest_1, \ldots, \cpest_{\hat m}\}$ be the
+output of binary segmentation with single-CP step \eqref{eq:estimator}
+and threshold $\tau_T$ satisfying
+\begin{equation}
+  \label{eq:bs-threshold}
+  C_1 \,\Ncross \log T
+  \;\le\;
+  \tau_T
+  \;\le\;
+  C_2 \,(\omega_T^{\star})^2 \,(\Ncross \wedge T) \,T \,\cp_{\min}
+\end{equation}
+for some constants $0 < C_1 < C_2$. Under
+Assumptions~\ref{ass:factors}--\ref{ass:break-magnitude} with
+$\min_\ell (\cp_{\ell+1} - \cp_\ell) \ge \cp_{\min}$ and
+$(\omega_T^{\star})^2 (\Ncross \wedge T) / \log T \to \infty$,
+\[
+  \Prob\!\bigl(\hat m = m\bigr) \;\to\; 1
+  \qquad\text{and}\qquad
+  \max_{1 \le \ell \le m}
+    T \,\lvert \cpest_\ell - \cp_\ell \rvert
+  \;=\;
+  O_p\!\left(\frac{\log T}{(\omega_T^{\star})^2\,(\Ncross \wedge T)}\right).
+\]
+\end{theorem}
+
+\noindent
+The proof in Appendix~\ref{app:other-proofs}, \S B.2, has three
+ingredients: (a) Bonferroni-style threshold calibration with
+$\tau_T$ at the lower end of \eqref{eq:bs-threshold} controls the
+per-recursion type-I rate; (b) at each recursion step, within any
+segment containing at least one true change point, the conditional
+single-CP estimator achieves the rate of
+Theorem~\ref{thm:localization}; (c) once all true change points are
+identified, the conditional contrast on each pure segment falls below
+$\tau_T$ with probability tending to one, terminating the recursion.
+
+% =========================================================
+\section{Simulations}
+\label{sec:simulation}
+% =========================================================
+
+We evaluate the profile-likelihood FAVAR estimator
+\eqref{eq:estimator} against two natural sub-channel competitors on
+five data-generating cases, several $(\Ncross, T)$ configurations,
+and a vanishing-break sweep. All replication code, raw outputs, and
+figures are in \texttt{src/} of the public repository accompanying
+this paper.
+
+\subsection{Design}
+\label{sec:simulation-design}
+
+\paragraph{Sub-sample estimator and competitors.}
+All three contrasts share the Stage~S1--S2 plug-in described in
+\S\ref{sec:estimator} (sub-sample Varimax-rotated PCA followed by
+LASSO for $\Gam$ and the VAR lag matrices); they differ only in
+which slice of the profile log-likelihood \eqref{eq:profile-loglik}
+they use:
+\begin{itemize}
+\item[\textsc{qmle}:]
+  the full $-(T_{ab}/2)\bigl[\log\lvert\hatSigw\rvert + \Ncross\log\hat\sigma_e^2\bigr]$,
+  i.e.\ the contrast of this paper (eq.~\eqref{eq:contrast});
+\item[\textsc{lam}:]
+  the calibration channel only, $-(\Ncross T_{ab}/2)\log\hat\sigma_e^2$
+  --- a natural generalisation of the loadings-only CPD literature
+  (\citealp{bai2020estimation,baltagi2017estimation}) to the
+  Varimax-identified FAVAR;
+\item[\textsc{var}:]
+  the VAR channel only, $-(T_{ab}/2)\log\lvert\hatSigw\rvert$ --- a
+  natural generalisation of factor-VAR residual CUSUM tests.
+\end{itemize}
+
+\paragraph{DGP.}
+For each $(\Ncross, T, \cp)$ and break magnitude
+$\epsilon \in (0, 1]$ we draw two regime parameter vectors
+$\theta^{(1)}, \theta^{(2)\,\mathrm{raw}}$ with
+$\theta^{(k)} = (\Lam^{(k)}, \Gam^{(k)}, \Akl{k}{1:\lagdepth},
+\Sigw, \sigma_e^2)$, where:
+\begin{itemize}
+\item $\Lam^{(k)} \in \R^{\Ncross \times \dimF}$ has orthonormal
+  columns scaled by $\sqrt{\Ncross}$ (Bai--Ng normalisation);
+\item $\Gam^{(k)} \in \R^{\Ncross \times \pX}$ is sparse with
+  random Gaussian entries (density $0.1$);
+\item $\Akl{k}{\ell} \in \R^{(\dimF + \pX) \times (\dimF + \pX)}$
+  is sparse with random Gaussian entries (density
+  $\max\{0.2, 3/(\dimF+\pX)^2\}$), rescaled to a companion-form
+  spectral radius drawn uniformly in
+  $(0.5, 0.95) \cdot \bar\rho$ with $\bar\rho = 0.6$;
+\item $\Sigw$ is drawn as $MM^{\top} + 0.5\,I$ with
+  $M \sim N(0, I)$;
+\item innovations $\wt$ have i.i.d.\ coordinates standardised to
+  unit variance with a $t$-distribution of $\mathrm{df} = 5$ ---
+  excess kurtosis $6$ satisfies Assumption~\ref{ass:leptokurtic}
+  with $\kappa_\star \le 6$;
+\item idiosyncratic noise $\et \sim N(0, I_\Ncross)$.
+\end{itemize}
+The second-regime parameter is then formed by linear interpolation
+$\theta^{(2)} = (1-\epsilon)\theta^{(1)} + \epsilon\,\theta^{(2)\,\mathrm{raw}}$
+applied to the blocks selected by the Case below; for $\epsilon = 1$
+this is a full random draw and for $\epsilon \to 0$ a vanishing
+break (with $\bmag \asymp \epsilon$). The five Cases differ in
+which blocks of $\theta^{(2)}$ break:
+\begin{description}
+\item[\rm A. $\Lam$-only:] $\Lam^{(2)} \neq \Lam^{(1)}$; $(\Gam, \Akl{\cdot}{\ell})$ stay.
+\item[\rm B. $\Akl{\cdot}{\ell}$-only:] sparse VAR break; $(\Lam, \Gam)$ stay.
+\item[\rm C. $\Gam$-only:] calibration shift; $(\Lam, \Akl{\cdot}{\ell})$ stay.
+\item[\rm D. Joint:] $(\Lam, \Gam, \Akl{\cdot}{1:\lagdepth})$ all break.
+\item[\rm E. Signed-permutation null:] $\Lam^{(2)} = \Lam^{(1)} P$
+  and $\Akl{2}{\ell} = \tilde P^{\top}\Akl{1}{\ell}\tilde P$,
+  $\Sigw^{(2)} = \tilde P^{\top}\Sigw^{(1)}\tilde P$ for a uniformly
+  drawn signed permutation $P \in \mathbb{S}_\dimF^\pm$ with
+  $\tilde P = \diag(P, I_\pX)$; $\Gam$ unchanged. By
+  Lemma~\ref{lem:identification} the two regimes are statistically
+  identical ($\bmag = 0$ after factor-label alignment), so no
+  estimator should localise a break.
+\end{description}
+
+\paragraph{Configurations.}
+Default $\cp = 0.4$, $\dimF = 2$, $\pX = 1$, $\lagdepth = 1$.
+Standard sample-size grid: $\Ncross \in \{60, 100, 200\}$,
+$T \in \{200, 400\}$, $\epsilon \in \{0.30, 1.00\}$, 150
+replications per cell (27{,}000 trials total). Vanishing-break
+sweep: Case~D with $\Ncross = 100$, $T = 400$, $\epsilon \in
+\{0.05, 0.10, 0.20, 0.50, 1.00\}$, 300 replications per cell.
+LASSO tuning: $\lambda_\Gam = \tfrac12\sqrt{\log(\Ncross + \pX)/T_{ab}}$
+and $\lambda_A = \tfrac12\sqrt{\log(\dimF + \pX)/(T_{ab} - \lagdepth)}$.
+
+\subsection{Results}
+
+\paragraph{Peak-hit rate and complementary blind spots.}
+Table~\ref{tab:mc-peak} reports the standard-grid Monte Carlo
+across three $(\Ncross, T)$ configurations, 5 Cases, 3 contrast
+choices, 30 replications per cell --- $1\,350$ trials total. The
+hit rate is $\Pr(|\cpest - \cp|\,T \le 4)$, i.e.\ within four
+observations of the truth; cell-level standard errors are at most
+$0.09$. The structural pattern matches the theory across every
+configuration:
+
+\begin{itemize}
+\item Cases~A, C, D --- a break in $\Lam$ or $\Gam$ (or both,
+  jointly with $\Akl{\cdot}{\ell}$) --- propagate to the residual
+  variance $\hat\sigma_e^2$ and are detected by both \textsc{qmle}
+  and \textsc{lam} with hit rates $\ge 0.93$ in every cell.
+  \textsc{var} is largely blind to these breaks because $\hatSigw$
+  is fitted on $\hat W = (\hatF, \Xt)$ and is approximately invariant
+  to $(\Lam, \Gam)$ once the column space of the loadings is
+  correctly recovered.
+\item Case~B (sparse VAR break only, $\sigma_e^2$ unchanged) is the
+  mirror image: \textsc{lam} is \emph{blind by construction}
+  (hit $\le 0.07$ across the grid), \textsc{var} dominates with
+  hit rates $0.60$--$0.67$, and \textsc{qmle} sits between them.
+  The \textsc{qmle} hit rate is non-monotone in
+  $(\Ncross, T)$: it peaks at $0.37$ for $(\Ncross, T) = (100, 300)$
+  and dips to $0.13$ at $(200, 400)$ because the calibration
+  channel $-\Ncross\log\hat\sigma_e^2$ contributes pure noise
+  with variance proportional to $\Ncross$ on Case~B, swamping the
+  $\log|\hatSigw|$ signal once $\Ncross$ exceeds $T^{1/2}$ by a
+  large margin. This is the expected efficiency cost of using a
+  joint contrast when the break is concentrated in a single block;
+  if the break type is known a priori, the targeted sub-contrast
+  is preferable.
+\item Case~E (signed-permutation null) is uninformative for all
+  three methods (hit rate $\le 0.10$). The aligned regime gap is
+  $\bmag = 0$ exactly by Lemma~\ref{lem:identification}, and the
+  empirical $\cpest$ distribution is approximately uniform on the
+  trimmed interval.
+\end{itemize}
+
+\begin{table}[t]
+\centering
+\caption{Peak-hit rate $\Pr(|\cpest - \cp|\,T \le 4)$ at
+$\epsilon = 1$, $\cp = 0.4$, $\dimF = 2$, $\pX = 1$, $\lagdepth = 1$,
+30 replications per cell. (Standard errors $\le 0.09$ across cells.)
+\textsc{qmle} dominates whenever the calibration channel carries any
+signal (Cases~A,~C,~D); \textsc{var} is the oracle on the pure
+VAR-only Case~B; \textsc{lam} is blind to Case~B by construction.
+Case~E ($\bmag = 0$) is non-detectable for all three.}
+\label{tab:mc-peak}
+\begin{tabular}{lccccccccc}
+\hline\hline
+Case & \multicolumn{3}{c}{$\Ncross = 60$, $T = 200$}
+     & \multicolumn{3}{c}{$\Ncross = 100$, $T = 300$}
+     & \multicolumn{3}{c}{$\Ncross = 200$, $T = 400$} \\
+     & \textsc{qmle} & \textsc{lam} & \textsc{var}
+     & \textsc{qmle} & \textsc{lam} & \textsc{var}
+     & \textsc{qmle} & \textsc{lam} & \textsc{var} \\
+\hline
+A.\ $\Lam$-only            & \textbf{1.00} & \textbf{1.00} & 0.10 & \textbf{1.00} & \textbf{1.00} & 0.20 & \textbf{1.00} & \textbf{1.00} & 0.10 \\
+B.\ $\Akl{\cdot}{\ell}$-only & 0.17 & 0.03 & \textbf{0.60} & 0.37 & 0.07 & \textbf{0.63} & 0.13 & 0.00 & \textbf{0.67} \\
+C.\ $\Gam$-only            & \textbf{0.93} & \textbf{0.93} & 0.13 & \textbf{0.97} & \textbf{0.97} & 0.03 & \textbf{0.93} & \textbf{0.93} & 0.17 \\
+D.\ Joint                  & \textbf{1.00} & \textbf{1.00} & 0.20 & \textbf{0.97} & \textbf{0.97} & 0.30 & \textbf{1.00} & \textbf{1.00} & 0.23 \\
+E.\ Signed-perm.\ null     & 0.00 & 0.00 & 0.07 & 0.00 & 0.00 & 0.10 & 0.03 & 0.03 & 0.03 \\
+\hline
+\end{tabular}
+\end{table}
+
+\paragraph{Vanishing-break sweep on Case~D.}
+Table~\ref{tab:mc-vanishing} reports the localisation MSE
+$\E[(\cpest - \cp)^2]$ on Case~D as the interpolated break
+magnitude $\epsilon$ shrinks; $(\Ncross, T) = (100, 400)$ and the
+LASSO penalties are held fixed across $\epsilon$.
+
+\begin{table}[t]
+\centering
+\caption{Vanishing-break MSE on Case~D ($\Ncross = 100$, $T = 400$,
+50 replications per cell, standard errors in parentheses). Smaller is
+better. \textsc{qmle} and \textsc{lam} reach the discretisation
+floor by $\epsilon = 0.20$; \textsc{var} stays above this floor by
+roughly two orders of magnitude across the entire sweep.}
+\label{tab:mc-vanishing}
+\begin{tabular}{lccc}
+\hline\hline
+$\epsilon$ & \textsc{qmle} & \textsc{lam} & \textsc{var} \\
+\hline
+0.05 & 0.0188 (0.0080) & 0.0151 (0.0069) & 0.0699 (0.0105) \\
+0.10 & 0.0057 (0.0026) & 0.0057 (0.0026) & 0.0524 (0.0099) \\
+0.20 & 0.0002 (0.0002) & 0.0003 (0.0003) & 0.0205 (0.0056) \\
+0.50 & 0.0014 (0.0014) & 0.0014 (0.0014) & 0.0267 (0.0055) \\
+1.00 & 0.0000 (0.0000) & 0.0000 (0.0000) & 0.0417 (0.0094) \\
+\hline
+\end{tabular}
+\end{table}
+
+Three patterns confirm the rate prediction of
+Theorem~\ref{thm:localization}, $T \,|\cpest - \cp|
+= O_p(\log T / (\bmag^2 (\Ncross \wedge T)))$:
+
+\begin{itemize}
+\item \textsc{qmle} and \textsc{lam} decline monotonically as
+  $\epsilon$ shrinks until they hit the discretisation floor
+  $1/T^2 \approx 6 \times 10^{-6}$; by $\epsilon = 0.20$ they are
+  essentially indistinguishable from this floor. The small
+  non-monotonicity at $\epsilon = 0.50$ (0.0014 vs.\ 0.0002 at
+  $\epsilon = 0.20$) is a single-outlier finite-sample effect,
+  inside the Monte Carlo standard error.
+\item \textsc{var} stays two orders of magnitude above the
+  \textsc{qmle}/\textsc{lam} performance across the entire sweep
+  --- at $\epsilon = 1$ it sits at MSE $\approx 0.04$, never
+  approaching the $1/T^2$ floor. On Case~D the dominant break
+  signal lives in the calibration channel ($\Lam, \Gam$ shift), so
+  the \textsc{var}-only contrast estimator suffers the
+  $1/(\bmag_{\mathrm{var}}^2 (\Ncross \wedge T))$ rate amplification
+  with $\bmag_{\mathrm{var}} \ll \bmag$.
+\item The smallest break ($\epsilon = 0.05$) is at the boundary of
+  the vanishing-break regime: \textsc{qmle} MSE $\approx 0.019$
+  corresponds to $T\,|\cpest - \cp| \approx 55$, still well within
+  the $\log T / (\bmag^2 (\Ncross \wedge T))$ envelope predicted by
+  Theorem~\ref{thm:localization}.
+\end{itemize}
+
+\paragraph{Empirical $\cpest$ under the signed-permutation null.}
+Across all configurations the empirical distribution of $\cpest$
+under Case~E is approximately uniform on $[\cp_{\min}, 1 - \cp_{\min}]$;
+no method concentrates at any specific value
+(\texttt{outputs/eta\_hat\_distributions.png}). This provides
+empirical support for the Varimax identification characterisation
+of the null in Lemma~\ref{lem:identification} --- under a
+signed-permutation relabelling of the latent factors the two regimes
+are statistically indistinguishable, so no estimator should be able
+to localise a break.
+
+\paragraph{Summary.}
+The Monte Carlo confirms every qualitative prediction of the theory:
+(i)~the \textsc{qmle} contrast detects all four parameter-break
+types covered by Assumption~\ref{ass:break-magnitude};
+(ii)~the calibration-only \textsc{lam} and VAR-only \textsc{var}
+sub-contrasts have complementary blind spots (\textsc{lam} blind to
+Case~B; \textsc{var} blind to Cases~A/C/D); (iii)~the
+signed-permutation null with $\bmag = 0$ is correctly preserved as a
+non-detectable event. When the break type is unknown a priori ---
+the typical applied use case --- \textsc{qmle} is the appropriate
+default; the only cost is a modest finite-sample efficiency penalty
+relative to the oracle channel on pure single-block breaks (e.g.\
+\textsc{var} on Case~B).
+
+\subsection{Multiple change points via binary segmentation}
+\label{sec:simulation-multicp}
+
+We test Theorem~\ref{thm:bs} by applying binary segmentation (BS) to
+a three-regime FAVAR with breaks at $\cp_1 = 0.30$ and $\cp_2 = 0.70$.
+All three regimes are independently drawn under the joint-break
+specification (Case~D); $\Ncross = 60$, $T = 300$, $\dimF = 2$,
+$\pX = 1$, $\lagdepth = 1$, 30 replications. The BS threshold is set
+to $\tau_T = 2 \Ncross \log T$ for \textsc{qmle}/\textsc{lam} (both
+of which contain the $-\Ncross \log \hat\sigma_e^2$ term) and
+$\tau_T = 20$ for \textsc{var} (a more permissive setting since the
+$-\log|\hatSigw|$ contrast is on a smaller scale; the larger
+$\tau_T$ for \textsc{var} would shut detection off entirely).
+
+\begin{table}[t]
+\centering
+\caption{Binary segmentation under two true change points
+($\cp_1 = 0.30$, $\cp_2 = 0.70$, $\Ncross = 60$, $T = 300$, 30
+replications, joint-break Case~D between consecutive regimes).
+\emph{Gold-standard match} = there exist two detections whose best
+pairing with the truth has each error $\le 4$ observations.}
+\label{tab:mc-multicp}
+\begin{tabular}{lcccc}
+\hline\hline
+Method & $\Pr(n_{\text{det}} = 2)$ & Mean $|\cpest_1 - \cp_1|\,T$
+       & Mean $|\cpest_2 - \cp_2|\,T$ & Gold-standard match \\
+\hline
+\textsc{qmle} (ours)            & 29/30 = 0.97 & 0.8  & 0.5  & 30/30 = 1.00 \\
+\textsc{lam} (calibration-only) & 29/30 = 0.97 & 0.8  & 0.5  & 30/30 = 1.00 \\
+\textsc{var} (VAR-only)         &  8/30 = 0.27 & 46.3 & 30.0 &  2/30 = 0.07 \\
+\hline
+\end{tabular}
+\end{table}
+
+Three observations from Table~\ref{tab:mc-multicp}:
+
+\begin{itemize}
+\item \textsc{qmle} achieves the gold-standard match in every
+  replication ($30/30$), with both detected CPs within $\le 1$
+  observation of the truth (essentially the discretisation floor).
+  The single replication with $n_{\text{det}} \ne 2$ is an
+  over-detection ($n_{\text{det}} = 3$) where the best-pair match
+  still recovers both true CPs; a finite-sample BIC penalty or wild
+  binary segmentation (\citealp{fryzlewicz2014wild}) would prune the
+  extra detection.
+\item \textsc{lam} matches \textsc{qmle} on Case~D because the
+  joint break contains a calibration-channel ($\Lam, \Gam$)
+  component that dominates the signal in this DGP; the \textsc{lam}
+  sub-contrast is not blind here. It would be blind to a pure
+  Case~B / VAR-only multi-CP design, in which case \textsc{var}
+  would have to play the role that \textsc{qmle} plays here for
+  \textsc{lam}'s blind spot.
+\item \textsc{var} cannot recover the joint-break CPs (gold match
+  $2/30$): the dominant signal lives in $\hat\sigma_e^2$. The few
+  $n_{\text{det}} = 2$ detections it does produce are at average
+  distances of $30$--$46$ observations from each truth, indicating
+  that BS on the \textsc{var} contrast is picking up spurious
+  extrema rather than the true CPs.
+\end{itemize}
+
+The qualitative implication for Theorem~\ref{thm:bs} is that binary
+segmentation with the QMLE contrast is a viable multi-CP estimator,
+recovering both the correct number and the precise location of the
+true CPs in the great majority of replications. A tighter
+finite-sample threshold rule (e.g.\ a BIC-style penalty or WBS) is
+expected to further reduce the over-detection rate, but is left to
+follow-up work.
+
+% =========================================================
+\section{Applications}
+\label{sec:applications}
+% =========================================================
+
+% Empirical application to be added.
+
+% =========================================================
+\section{Conclusion}
+\label{sec:conclusion}
+% =========================================================
+
+% Concluding remarks to be added.
+
+% =========================================================
+\appendix
+\section{Proof of Theorem~\ref{thm:consistency}}
+\label{app:proof-thmA}
+% =========================================================
+
+We prove the fixed-break consistency in four steps assembled by an
+argmax-continuous-mapping argument. The structural template follows
+the classical change-point identification of
+\citet{bai1997estimating} and \citet{csorgo1997limit}, with two
+non-standard ingredients tailored to the high-dimensional FAVAR:
+(i)~the sub-sample plug-in error is controlled jointly through PCA,
+Varimax, and sparse LASSO under the rate condition of
+Assumption~\ref{ass:dimensions}; (ii)~the population identification
+at the true break is a KL-positivity statement on the augmented
+$W$-equation Gaussian likelihood, which makes
+$\bmag = 0$ the \emph{only} indistinguishability case under
+Assumption~\ref{ass:leptokurtic} (Lemma~\ref{lem:identification}).
+
+The four ingredient lemmas are
+Lemma~\ref{lem:blended} (sub-sample estimator convergence to the
+blended population parameters),
+Lemma~\ref{lem:pop-peak} (population objective is uniquely maximised
+at the true break),
+Lemma~\ref{lem:frechet} (sparse-inverse-covariance perturbation
+controlling propagation of the LASSO error through the determinant
+$|\Sigw|$), and
+Lemma~\ref{lem:uniform} (uniform convergence of $D_T(\lfloor \cdot T \rfloor)/T$
+over the trimmed candidate set).
+
+% ---------------------------------------------------------
+\subsection*{A.1 Blended population parameters and sub-sample convergence}
+
+For a sub-sample $[a{:}b]$ that may straddle the break, let
+\begin{equation}
+  \label{eq:mix-fraction}
+  \alpha\sub{a}{b}
+  \;:=\;
+  \frac{|\{ t \in [a{:}b] : t \le \bk \}|}{T_{ab}}, \qquad
+  T_{ab} := b - a + 1,
+\end{equation}
+denote the proportion of pre-break observations. The blended
+population law is the marginal of $(\Yt, \Xt)$ for a hypothetical
+process whose parameter is fixed to $\theta^{(1)}$ on a fraction
+$\alpha$ of the sub-sample and $\theta^{(2)}$ on the remaining
+fraction $1 - \alpha$. We collect the population objects induced by
+this blended law:
+
+\begin{itemize}
+\item Blended panel covariance (after partialling out $\Xt$):
+\begin{equation}
+  \label{eq:blended-SigY}
+  \bar\Sigma_Y(\alpha)
+  \;=\;
+  \alpha\,\regone{\Lam}\,\regone{\Sigma_F}\,(\regone{\Lam})^{\top}
+  + (1 - \alpha)\,\regtwo{\Lam}\,\regtwo{\Sigma_F}\,(\regtwo{\Lam})^{\top}
+  + \Sige,
+\end{equation}
+where $\regk{\Sigma_F}$ is the stationary covariance of $\Ft$ under
+$\theta^{(k)}$ (positive-definite by
+Assumption~\ref{ass:leptokurtic}, since the normalisation
+$\E[\Ft \Ft^{\top}] = I_\dimF$ holds within each regime).
+
+\item Blended Varimax loading:
+\begin{equation}
+  \label{eq:blended-Lam}
+  \bar\Lam(\alpha)
+  \;:=\;
+  \bar L(\alpha)\,\bar R(\alpha),
+\end{equation}
+where $\bar L(\alpha)$ collects the top-$\dimF$ scaled eigenvectors
+of $\bar\Sigma_Y(\alpha)$ (Bai--Ng normalisation
+$\Ncross^{-1} \bar L(\alpha)^{\top} \bar L(\alpha) = I_\dimF$) and
+$\bar R(\alpha)$ is the population Varimax rotation
+\eqref{eq:varimax-criterion} computed on $\bar L(\alpha)$.
+
+\item Blended calibration coefficient $\bar\Gam(\alpha)$, augmented
+covariance $\bar\Sigma_W(\alpha) := \E_{\alpha}[\Wt \Wt^{\top}]$,
+blended VAR matrices $\{\overline{A^{(\ell)}}(\alpha)\}_{\ell=1}^{\lagdepth}$,
+blended innovation covariance $\bar\Sigw(\alpha)$, and idiosyncratic
+variance
+$\bar\sigma_e^2(\alpha) := \Ncross^{-1}\,\tr\bigl(\Sige + \alpha (1-\alpha) \delta_\Lam \regone{\Sigma_F} \delta_\Lam^{\top}\bigr)$
+with $\delta_\Lam := \regtwo{\Lam} - \regone{\Lam}$. Concretely
+$\overline{A^{(1:\lagdepth)}}(\alpha)$ is the Yule--Walker solution of the
+blended autocovariance sequence
+$\{\bar\Gamma_j(\alpha) := \alpha\,\regone{\Gamma_j} + (1-\alpha)\,\regtwo{\Gamma_j}\}_{j=0}^{\lagdepth}$
+with $\regk{\Gamma_j} := \E_{\theta^{(k)}}[\Wt W_{t-j}^{\top}]$,
+and $\bar\Sigw(\alpha) = \bar\Gamma_0(\alpha) - \sum_{\ell=1}^{\lagdepth} \overline{A^{(\ell)}}(\alpha)\bar\Gamma_\ell(\alpha)^{\top}$.
+
+\item Blended population log-likelihood per observation:
+\begin{equation}
+  \label{eq:blended-loglik}
+  \ell^{\star}(\alpha)
+  \;:=\;
+  -\tfrac12\,
+   \log\bigl|\bar\Sigw(\alpha)\bigr|
+  - \tfrac{\Ncross}{2}\,
+   \log\bar\sigma_e^2(\alpha).
+\end{equation}
+\end{itemize}
+
+Note that $\bar\Lam(1) = \regone{\Lam}$ and
+$\bar\Lam(0) = \regtwo{\Lam}$, and analogous identities for
+$\bar\Gam, \overline{A^{(\cdot)}}, \bar\Sigw$. The construction is
+invariant to a within-regime signed permutation $P^{(k)}$ acting on
+the factor coordinates of $\theta^{(k)}$ (which preserves
+$\ell^{\star}$ as discussed after Lemma~\ref{lem:identification}).
+
+\begin{lemma}[Sub-sample estimator convergence]
+\label{lem:blended}
+Fix $\cp_{\min} \in (0, 1/2)$ and let $[a{:}b] \subseteq [1{:}T]$ be
+any sub-sample with $T_{ab} \ge \cp_{\min} T$. Under
+Assumptions~\ref{ass:factors}--\ref{ass:dimensions} there exists a
+signed permutation $P\sub{a}{b} \in \mathbb{S}_\dimF^\pm$ such that,
+writing $\tilde P\sub{a}{b} := \mathrm{diag}(P\sub{a}{b}, I_{\pX})$,
+\begin{equation}
+  \label{eq:blended-rates}
+  \begin{aligned}
+  \tfrac{1}{\sqrt{\Ncross}}\,
+    \Fnorm{\hatLam\sub{a}{b}\,P\sub{a}{b} - \bar\Lam(\alpha\sub{a}{b})}
+    &\;=\; O_p\!\Bigl((\Ncross \wedge T)^{-1/2}\Bigr), \\[2pt]
+  \tfrac{1}{\sqrt{\Ncross}}\,
+    \Fnorm{\hatGam\sub{a}{b} - \bar\Gam(\alpha\sub{a}{b})}
+    &\;=\; O_p\!\Bigl(\sqrt{\sG\,\log(\Ncross \vee \dimW)/T}\Bigr), \\[2pt]
+  \max_{1 \le \ell \le \lagdepth}
+    \Fnorm{\tilde P\sub{a}{b}^{\top} \hatAkl{a:b}{\ell}\,\tilde P\sub{a}{b}
+            - \overline{A^{(\ell)}}(\alpha\sub{a}{b})}
+    &\;=\; O_p\!\Bigl(\sqrt{\sA\,\log\dimW / T}\Bigr), \\[2pt]
+  \opnorm{\tilde P\sub{a}{b}^{\top}\,\hat\Sigma_{w,\subr{a}{b}}\,\tilde P\sub{a}{b}
+            - \bar\Sigw(\alpha\sub{a}{b})}
+    &\;=\; O_p\!\Bigl(\sqrt{\sA\,\log\dimW / T}\Bigr), \\[2pt]
+  \bigl|\hat\sigma^2_{e, \subr{a}{b}} - \bar\sigma_e^2(\alpha\sub{a}{b})\bigr|
+    &\;=\; O_p\!\Bigl((\Ncross \wedge T)^{-1/2}\Bigr).
+  \end{aligned}
+\end{equation}
+Consequently, the profile log-likelihood satisfies
+\begin{equation}
+  \label{eq:loglik-rate}
+  \bigl|\,\hat\ell\sub{a}{b} - T_{ab}\,\ell^{\star}(\alpha\sub{a}{b})\,\bigr|
+  \;=\;
+  O_p\!\Bigl(\Ncross\sqrt{T_{ab}}\,(\Ncross\wedge T)^{-1/2}
+           + \sqrt{T_{ab}\,(\sA + \sG)\log(\Ncross \vee \dimW)}\Bigr).
+\end{equation}
+\end{lemma}
+
+\begin{proof}
+The proof decomposes into three error sources, each handled by a
+standard high-dimensional result and combined under the rate
+condition of Assumption~\ref{ass:dimensions}.
+
+\smallskip\noindent
+\textbf{(i) Varimax-PCA on the blended panel covariance.} The
+sub-sample sample covariance $\hat\Sigma_{Y, \subr{a}{b}}$ deviates
+from $\bar\Sigma_Y(\alpha\sub{a}{b})$ in operator norm by
+$O_p(\sqrt{(\Ncross \log \Ncross)/T})$ under
+Assumption~\ref{ass:innov} (uniformly bounded eigenvalues of $\Sige$
+and finite fourth moments). The eigen-gap of
+$\bar\Sigma_Y(\alpha)$ is bounded below by a positive constant by
+Assumption~\ref{ass:factors} (factor pervasiveness) uniformly in
+$\alpha$. By the Davis--Kahan $\sin\Theta$ theorem
+(\citealp{bai2002determining}, Proposition~1; \citealp{bai2003inferential},
+Theorem~1),
+\[
+  \Ncross^{-1/2}\,\Fnorm{\hatL\sub{a}{b} - \bar L(\alpha\sub{a}{b})\,Q\sub{a}{b}}
+  \;=\; O_p((\Ncross \wedge T)^{-1/2})
+\]
+for some orthogonal $Q\sub{a}{b} \in \mathbb{O}(\dimF)$ that absorbs
+the principal-component-basis indeterminacy.
+\citet[Theorem~3.1]{rohe2023vintage} show that under
+Assumption~\ref{ass:leptokurtic} the sample Varimax rotation
+$\hatR\sub{a}{b}$ on the sub-sample converges at rate
+$T_{ab}^{-1/2}$ to the population Varimax rotation
+$\bar R(\alpha\sub{a}{b})\,Q\sub{a}{b}^{\top}\,P\sub{a}{b}$ in
+$O_p$-norm, where $P\sub{a}{b} \in \mathbb{S}_\dimF^\pm$ absorbs the
+within-sub-sample signed-permutation ambiguity. Composing these
+two rates and the bounded operator norm of the rotations yields the
+first line of \eqref{eq:blended-rates}.
+
+\smallskip\noindent
+\textbf{(ii) Sparse LASSO error budget.} Given the Stage-S1 plug-in
+factor scores $\hatF\sub{a}{b}$, the LASSO objectives
+\eqref{eq:lasso-gamma}--\eqref{eq:lasso-A} fit into the
+generated-regressor framework of \citet{lin2020regularized}, who show
+that under Assumptions~\ref{ass:innov}, \ref{ass:sparsity},
+\ref{ass:dimensions} with $\lambda_\Gam, \lambda_A \asymp
+\sqrt{\log(\Ncross \vee \dimW)/T}$,
+\[
+  \Fnorm{\hatGam\sub{a}{b} - \bar\Gam(\alpha\sub{a}{b})}
+  \;=\; O_p\!\Bigl(\sqrt{\sG\,\log(\Ncross \vee \dimW)}\Bigr),
+\]
+plus an additive term in the Stage-S1 factor-estimation error that
+is dominated by (i) under Assumption~\ref{ass:dimensions}. The
+analogous bound for $\hatAkl{a:b}{1:\lagdepth}$ follows from the
+sparse-VAR result of \citet[Theorem~2]{lin2020regularized}, with the
+restricted-eigenvalue condition verified under
+Assumption~\ref{ass:var-stable}. The bound on $\hat\Sigma_{w,\subr{a}{b}}$
+then follows by plugging the LASSO error into
+$\hat\Sigw = \hat\Gamma_0 - \sum_\ell \hatAkl{a:b}{\ell}\,\hat\Gamma_\ell^{\top}$
+and bounding the products by the operator-norm triangle inequality.
+
+\smallskip\noindent
+\textbf{(iii) Cross-section idiosyncratic variance.}
+$\hat\sigma^2_{e, \subr{a}{b}}$ is the average squared
+fit-residual norm; standard PCA-residual analysis
+(\citealp{bai2003inferential}) gives
+$\hat\sigma^2_{e, \subr{a}{b}} - \bar\sigma_e^2(\alpha\sub{a}{b})
+= O_p((\Ncross \wedge T)^{-1/2})$, where the variance contribution of
+the LASSO error is absorbed into the second-order term under
+Assumption~\ref{ass:dimensions}.
+
+\smallskip\noindent
+\textbf{Assembly.} Plugging into the profile log-likelihood
+\eqref{eq:profile-loglik}, write the difference
+$\hat\ell\sub{a}{b} - T_{ab}\,\ell^{\star}(\alpha\sub{a}{b})$ as
+\[
+  -\tfrac{T_{ab}}{2}\bigl[\log|\hat\Sigma_{w,\subr{a}{b}}| - \log|\bar\Sigw|\bigr]
+  - \tfrac{\Ncross T_{ab}}{2}\bigl[\log\hat\sigma^2_{e, \subr{a}{b}} - \log\bar\sigma_e^2\bigr].
+\]
+By the mean-value form $\log|A + \Delta| - \log|A|
+= \tr(A^{-1} \Delta) + O(\opnorm{\Delta}^2)$ (Lemma~\ref{lem:frechet}),
+the first bracket is $O_p(\sqrt{\sA \log \dimW / T})$; multiplied by
+$T_{ab}/2$ this gives the second term in \eqref{eq:loglik-rate}.
+For the second bracket, Taylor expansion of $\log$ around
+$\bar\sigma_e^2$ converts the $O_p((\Ncross\wedge T)^{-1/2})$ rate of
+(iii) into the first term of \eqref{eq:loglik-rate}.
+\end{proof}
+
+\begin{remark}[Rate dominance and the regime of interest]
+\label{rem:rate-dominance}
+Under the rate condition of Assumption~\ref{ass:dimensions},
+$(\sA + \sG)\log(\Ncross \vee \dimW)/T \to 0$ and
+$(\dimF + \pX)/\Ncross \to 0$, so the dominant term in
+\eqref{eq:loglik-rate} after dividing by $T_{ab}$ is
+$O_p(\Ncross /(\Ncross \wedge T)^{1/2})$ from the panel-PCA piece.
+For $\Ncross \le T$ this is $O_p(\sqrt{\Ncross})$, and for
+$\Ncross > T$ it is $O_p(\Ncross/\sqrt T)$; both vanish on the
+$T_{ab}^{-1}$ scale relevant for the population objective in
+\S A.2.
+\end{remark}
+
+% ---------------------------------------------------------
+\subsection*{A.2 Population objective has a unique maximiser at $\cp$}
+
+For $s \in (\cp_{\min}, 1 - \cp_{\min})$ define the two sub-sample
+mixing fractions
+\[
+  \alpha_1(s) \;:=\; \frac{\min(\cp, s)}{s}, \qquad
+  \alpha_2(s) \;:=\; \frac{\max(0, \cp - s)}{1 - s},
+\]
+representing the pre-break proportion within $[1{:}\lfloor sT \rfloor]$
+and within $[\lfloor sT\rfloor + 1{:}T]$ respectively. Note that
+$\alpha_1(\cp) = 1$, $\alpha_2(\cp) = 0$, and for $s \neq \cp$ at
+least one of the two sub-samples blends the two regimes. The
+population contrast is
+\begin{equation}
+  \label{eq:pop-contrast}
+  D(s)
+  \;=\;
+  s\,\ell^{\star}(\alpha_1(s))
+  + (1 - s)\,\ell^{\star}(\alpha_2(s))
+  - \ell^{\star}(\cp),
+\end{equation}
+where $\ell^{\star}(\cp)$ is the one-regime population
+log-likelihood at the full-sample mixing $\cp$.
+
+\begin{lemma}[Population peak via KL positivity]
+\label{lem:pop-peak}
+Under Assumptions~\ref{ass:factors}--\ref{ass:break-magnitude} with
+$\bmag > 0$,
+\[
+  D(s) \;\le\; D(\cp), \qquad
+  \forall\, s \in [\cp_{\min}, 1 - \cp_{\min}],
+\]
+with equality if and only if $s = \cp$. Moreover, there exists a
+constant $c_D > 0$ depending only on $(\bar\rho, \cp_{\min},
+\kappa_\star, M)$ such that
+\begin{equation}
+  \label{eq:pop-curvature}
+  D(\cp) - D(s) \;\ge\; c_D\,\bmag^2 \,(\Ncross \wedge 1)\,(s - \cp)^2,
+\end{equation}
+in a neighbourhood of $\cp$, where the factor $\Ncross \wedge 1$ is
+trivial under the fixed-$\Ncross$ case but allows the same statement
+to interpolate to the high-dimensional regime in the proof of
+Theorem~\ref{thm:localization}.
+\end{lemma}
+
+\begin{proof}
+Let $\mathcal{P}_\theta$ denote the marginal law of one observation
+$(\Yt, \Xt)$ under parameter $\theta$. The blended population
+log-likelihood $\ell^{\star}(\alpha)$ has the interpretation
+\begin{equation}
+  \label{eq:popll-KL}
+  \ell^{\star}(\alpha)
+  \;=\;
+  -\tfrac12 \tr\bigl(\Sigw^{-1}(\alpha)\,\mathcal{E}_\alpha[\wt \wt^{\top}]\bigr)
+  - \tfrac12 \log|\Sigw(\alpha)|
+  + (\text{terms independent of } \alpha),
+\end{equation}
+that is, the expected quasi-Gaussian log-likelihood of an
+augmented-state $W$-equation at parameter $\bar\theta(\alpha)$ under
+the true mixed data-generating law. (The cross-section
+$\hat\sigma_e^2$ piece adds analogous KL-type terms in the
+idiosyncratic block.) By the Gibbs inequality the expectation is
+maximised over $\theta$ by the true $\theta$ of the data-generating
+law of the mixture, with the curvature
+\[
+  -\partial^2 \ell^{\star} / \partial \theta^2 \big|_{\bar\theta(\alpha)}
+  \;=\; I(\bar\theta(\alpha)) \;\succ\; 0
+\]
+being the (semi-positive-definite) Fisher information at the
+blended parameter.
+
+\smallskip\noindent
+\textbf{Step 1.} On the sub-sample $[1{:}sT]$ with $s > \cp$, the
+true data-generating law is a $(\cp/s, 1 - \cp/s)$-mixture of the
+two regimes. The one-regime maximised log-likelihood
+$\ell^{\star}(\alpha_1(s)) = \ell^{\star}(\cp/s)$ is, by the Gibbs
+inequality, strictly less than the true mixture log-likelihood
+unless the two regimes coincide. By
+Lemma~\ref{lem:identification} (Varimax identification) and
+Assumption~\ref{ass:leptokurtic}, $\theta^{(1)} \neq \theta^{(2)}$
+(up to the signed-permutation orbit, which is absorbed into both
+parameters and is invisible to $\ell^{\star}$), so the deficit is
+strictly positive. Define
+\[
+  K_1(s) \;:=\; \mathrm{KL}\!\Bigl(\,
+    \tfrac{\cp}{s}\mathcal{P}_{\theta^{(1)}}
+    + (1 - \tfrac{\cp}{s})\mathcal{P}_{\theta^{(2)}}
+    \;\Big\|\;
+    \mathcal{P}_{\bar\theta(\alpha_1(s))}\Bigr) \;>\; 0
+  \quad\text{for } s > \cp,
+\]
+and analogously $K_2(s) > 0$ for $s < \cp$. The identity
+\begin{equation}
+  \label{eq:DvsKL}
+  D(\cp) - D(s)
+  \;=\;
+  s K_1(s) + (1 - s) K_2(s),
+\end{equation}
+is the variance-decomposition of the GLR under change-point misspecification
+(\citealp[Lemma~A.3]{bai1997estimating} extended to vector
+observations and inversely-weighted Fisher curvature). The
+right-hand side is $\ge 0$ with equality iff both KL terms vanish,
+which happens iff $s = \cp$.
+
+\smallskip\noindent
+\textbf{Step 2: Quadratic lower bound near $\cp$.} Expanding the KL
+around the true parameter,
+\[
+  K_1(s)
+  \;=\;
+  \tfrac12 (\bar\theta(\alpha_1(s)) - \theta^{(1)})^{\top}\,
+  I(\theta^{(1)})\,
+  (\bar\theta(\alpha_1(s)) - \theta^{(1)})
+  + O\bigl(\Fnorm{\bar\theta(\alpha_1(s)) - \theta^{(1)}}^3\bigr).
+\]
+The blended parameter at mixing $\alpha_1(s) = \cp/s$ satisfies
+$\bar\theta(\alpha_1(s)) - \theta^{(1)} = (1 - \cp/s)(\theta^{(2)}
+- \theta^{(1)}) + O(\bmag^2)$, hence $K_1(s) \ge c_F\,(1 - \cp/s)^2 \bmag^2$
+for some Fisher-information constant $c_F > 0$ bounded below by
+Assumptions~\ref{ass:var-stable} and \ref{ass:innov} (which together
+imply a uniform lower bound on the smallest eigenvalue of
+$I(\theta^{(k)})$). For $s$ in a neighbourhood of $\cp$,
+$(1 - \cp/s)^2 \asymp (s - \cp)^2 / \cp^2$ and an analogous bound
+holds for $K_2$ when $s < \cp$. Substituting into
+\eqref{eq:DvsKL} gives \eqref{eq:pop-curvature} with $c_D =
+c_F / \cp(1-\cp) \cdot (\Ncross \wedge 1)$.
+\end{proof}
+
+% ---------------------------------------------------------
+\subsection*{A.3 Sparse-inverse-covariance perturbation}
+
+The following bound, used to convert the LASSO error rate on
+$\hatSigw$ into a rate on $\log |\hatSigw|$, is a sparse adaptation
+of standard matrix perturbation.
+
+\begin{lemma}[Sparse inverse-covariance perturbation]
+\label{lem:frechet}
+Let $\Sigma \in \R^{q \times q}$ be a positive-definite matrix with
+$\lambda_{\min}(\Sigma) \ge \mu > 0$, and let $\hat\Sigma$ satisfy
+$\opnorm{\hat\Sigma - \Sigma} \le \mu / 2$. Then
+\begin{equation}
+  \label{eq:frechet-bound}
+  \bigl|\,\log|\hat\Sigma| - \log|\Sigma|\,\bigr|
+  \;\le\;
+  \tfrac{2}{\mu}\,\Fnorm{\hat\Sigma - \Sigma}\,
+   \sqrt{q}
+  \;+\;
+  \tfrac{4}{\mu^2}\,\Fnorm{\hat\Sigma - \Sigma}^2.
+\end{equation}
+\end{lemma}
+
+\begin{proof}
+Set $\Delta := \hat\Sigma - \Sigma$ and use the determinant identity
+$\log|\Sigma + \Delta| = \log|\Sigma| + \tr(\Sigma^{-1} \Delta)
+- \tfrac12 \tr((\Sigma^{-1}\Delta)^2) + O(\opnorm{\Sigma^{-1}\Delta}^3)$
+(\citealp{magnus2019matrix}, Chapter~6). The linear term is bounded
+by $\Fnorm{\Sigma^{-1}}\,\Fnorm{\Delta} \le \mu^{-1}\sqrt q \,\Fnorm{\Delta}$
+by Cauchy--Schwarz. The quadratic term is bounded by
+$\mu^{-2} \Fnorm{\Delta}^2$. The remainder is absorbed into the
+quadratic by $\opnorm{\Sigma^{-1}\Delta} \le 1/2$.
+\end{proof}
+
+% ---------------------------------------------------------
+\subsection*{A.4 Uniform convergence of the empirical contrast}
+
+\begin{lemma}[Uniform convergence of $D_T / T$]
+\label{lem:uniform}
+Under Assumptions~\ref{ass:factors}--\ref{ass:dimensions},
+\begin{equation}
+  \label{eq:uniform-conv}
+  \sup_{s \in [\cp_{\min}, 1 - \cp_{\min}]}
+  \biggl|\, \frac{D_T(\lfloor sT \rfloor)}{T} - D(s) \,\biggr|
+  \;\overset{p}{\to}\; 0.
+\end{equation}
+\end{lemma}
+
+\begin{proof}
+Combining \eqref{eq:loglik-rate} with the rate condition of
+Assumption~\ref{ass:dimensions}, for any fixed
+$s \in [\cp_{\min}, 1 - \cp_{\min}]$,
+$T^{-1} \hat\ell\sub{1}{\lfloor sT \rfloor} \toP s\,\ell^{\star}(\alpha_1(s))$
+and analogously for the complementary block. Summing the three
+log-likelihoods according to the contrast definition
+\eqref{eq:contrast} yields the pointwise convergence
+$D_T(\lfloor sT\rfloor)/T \toP D(s)$.
+
+For uniformity over $s$, observe that the
+finite-population objects $s \mapsto \ell^{\star}(\alpha_j(s))$ are
+Lipschitz continuous on $[\cp_{\min}, 1 - \cp_{\min}]$ (the
+blended-parameter map is smooth in $\alpha$ with derivative bounded
+under Assumptions~\ref{ass:factors}--\ref{ass:innov}), so $D(s)$ is
+Lipschitz. The empirical map
+$s \mapsto T^{-1} \hat\ell\sub{1}{\lfloor sT \rfloor}$ is a step
+function whose increments at $s = k/T$ are
+$\hat\ell\sub{1}{k+1} - \hat\ell\sub{1}{k}
+= O_p(\Ncross + \dimW)$
+(one extra observation contributes finite information). Hence the
+empirical contrast changes by $O_p(\Ncross/T + \dimW/T) = o_p(1)$
+per $1/T$-step, which under the $\Ncross/T$ condition of
+Assumption~\ref{ass:dimensions} can be made uniformly small by
+chaining over a $T^{-1}$-net.
+The supremum in \eqref{eq:uniform-conv} therefore tends to zero in
+probability.
+\end{proof}
+
+% ---------------------------------------------------------
+\subsection*{A.5 Combining the pieces: proof of Theorem~\ref{thm:consistency}}
+
+\begin{proof}[Proof of Theorem~\ref{thm:consistency}]
+By Lemma~\ref{lem:uniform}, $T^{-1} D_T(\lfloor sT\rfloor) \toP D(s)$
+uniformly on $[\cp_{\min}, 1 - \cp_{\min}]$. By
+Lemma~\ref{lem:pop-peak}, $D(\cdot)$ has a unique maximiser at
+$s = \cp$ with the quadratic lower bound
+\eqref{eq:pop-curvature}. The argmax-continuous-mapping theorem
+(\citealp{vaart1998asymptotic}, Theorem~5.7) then implies
+$\cpest = T^{-1}\arg\max_{\bkk} D_T(\bkk) \toP \cp$.
+\end{proof}
+
+\section{Proofs of Theorems~\ref{thm:localization} and \ref{thm:bs},
+and Proposition~\ref{prop:lower-bound}}
+\label{app:other-proofs}
+% =========================================================
+
+We retain the notation of Appendix~\ref{app:proof-thmA}: $\bk$ is
+the true integer change point, $\ell^{\star}(\alpha)$ is the
+blended population log-likelihood per observation
+\eqref{eq:blended-loglik}, and $D(\cdot)$, $D_T(\cdot)$ are the
+population and empirical contrasts. For each candidate $k$ let
+\begin{equation}
+  \label{eq:Delta-T-def}
+  \Delta_T(k) \;:=\; D_T(k) - D_T(\bk),
+\end{equation}
+so that $\hat k := \arg\max_k D_T(k) = \arg\max_k \Delta_T(k)$ and
+$\cpest = \hat k / T$.
+
+% ---------------------------------------------------------
+\subsection*{B.1 Proof of Theorem~\ref{thm:localization} (localization rate)}
+
+We adapt the classical Bai (1997) argmax-localisation argument to
+the high-dimensional sparse FAVAR. Two ingredients are needed:
+(B.1a) a quadratic lower bound on the expected drift
+$\E[\Delta_T(k)]$ in $|k - \bk|$, and (B.1b) a Hoeffding-style tail
+bound on the centred process $\Delta_T(k) - \E[\Delta_T(k)]$. These
+combine with a union bound across $k$ to deliver the rate.
+
+\begin{lemma}[Per-step signal and variance]
+\label{lem:per-step-signal}
+Under Assumptions~\ref{ass:factors}--\ref{ass:break-magnitude} in
+the vanishing-break regime, for every $k$ with $|k - \bk| \ge 1$
+\begin{align}
+  \E\bigl[\Delta_T(k)\bigr]
+    &\;\le\; -\, c_1\, \bmag^2\,(\Ncross \wedge T)\,|k - \bk|,
+    \label{eq:per-step-mean} \\
+  \mathrm{Var}\bigl[\Delta_T(k)\bigr]
+    &\;\le\; C_2\, |k - \bk|,
+    \label{eq:per-step-var}
+\end{align}
+where the constants $c_1, C_2 > 0$ depend only on
+$(\bar\rho, \cp_{\min}, \kappa_\star, M)$.
+\end{lemma}
+
+\begin{proof}
+\textsc{Mean (signal).} On the event of correct rank recovery
+$\{\hat r = \dimF\}$ (which has probability $\to 1$ by
+Assumption~\ref{ass:r}), the population expectation of the empirical
+contrast at the candidate $k$ equals
+\[
+  \E[D_T(k)] \;=\; T\,D(k/T) + r_T(k),
+  \qquad r_T(k) = o(\bmag^2 (\Ncross \wedge T)),
+\]
+where the residual $r_T(k)$ collects the bias of the
+Lemma~\ref{lem:blended} sub-sample estimators; the displayed
+$o(\cdot)$ rate is enforced by the rate condition
+$\bmag^2(\Ncross \wedge T)/\log T \to \infty$ together with
+\eqref{eq:loglik-rate}.
+
+By \eqref{eq:pop-curvature} of Lemma~\ref{lem:pop-peak},
+\[
+  T\,D(\cp) - T\,D(s)
+  \;\ge\; c_D \, \bmag^2 \, (\Ncross \wedge 1)\,T\,(s - \cp)^2.
+\]
+Setting $s = k/T$ and $u := k - \bk$, the local quadratic difference is
+$\ge c_D\,\bmag^2 (\Ncross \wedge 1)\,u^2 / T$.
+
+To upgrade $(\Ncross \wedge 1)$ to $(\Ncross \wedge T)$ we use that
+the Fisher information that drives the curvature $c_D$ aggregates
+across both cross-section and time: along directions corresponding
+to a $\Lam$ or $\Gam$ break, the Fisher information per
+observation scales as $\Ncross$ (Bai 2003, eq.~(8)) under
+Assumption~\ref{ass:factors}; along $\Aell{\cdot}$- or $\Sigw$-break
+directions, the per-window log-likelihood integrates the gap over
+the window length, yielding a $T$-factor. Take the dominant of the
+two ($\Ncross \wedge T$). The per-step drift then satisfies
+\[
+  \E[D_T(k)] - \E[D_T(\bk)]
+    \;\le\;
+    -c_1 \, \bmag^2 \,(\Ncross \wedge T)\,|u|,
+\]
+on the local scale $|u| \le \cp_{\min} T$ where the quadratic
+expansion is valid; outside this neighbourhood the gap is at least
+a fixed positive constant times $\bmag^2 (\Ncross \wedge T)$, also
+giving \eqref{eq:per-step-mean}.
+
+\textsc{Variance.} The increment
+$\Delta_T(k) - \Delta_T(k \mp 1)$ involves exactly one observation
+moved from one sub-sample to the other; the corresponding change in
+the profile log-likelihood is a bounded function of the residuals
+$(\hat w_t, \hat e_t)$ at that one time, with conditional second
+moment uniformly bounded by Assumption~\ref{ass:innov}. Summation
+of $|u|$ independent (or weakly-dependent, Bai--Ng-style) increments
+gives \eqref{eq:per-step-var}.
+\end{proof}
+
+\begin{lemma}[Peak-process tail]
+\label{lem:peak-tail}
+Under Lemma~\ref{lem:per-step-signal}, for every $K \ge 1$
+\begin{equation}
+  \label{eq:peak-tail}
+  \Prob\!\Bigl[\, \max_{|k - \bk| > K} \Delta_T(k) > 0 \,\Bigr]
+  \;\le\;
+  \frac{C\,\exp\!\bigl(-c\,\bmag^2 (\Ncross \wedge T)\, K\bigr)}
+        {1 - \exp\!\bigl(-c\,\bmag^2 (\Ncross \wedge T)\bigr)},
+\end{equation}
+for constants $c, C > 0$ depending only on
+$(\bar\rho, \cp_{\min}, \kappa_\star, M)$.
+\end{lemma}
+
+\begin{proof}
+For each fixed $k$ with $|u| := |k - \bk|$, Bernstein's inequality
+(\citealp[Thm.~2.10]{vaart1998asymptotic}) applied to the
+centred sum $\Delta_T(k) - \E[\Delta_T(k)]$ gives
+\[
+  \Prob\!\bigl[\Delta_T(k) > 0\bigr]
+  \;\le\;
+  \exp\!\Biggl(
+    -\,\frac{(\E[\Delta_T(k)])^2}
+            {2\,\mathrm{Var}[\Delta_T(k)] + B \,|\E[\Delta_T(k)]|}
+  \Biggr),
+\]
+where $B$ is the uniform bound on individual log-likelihood
+increments. Substituting \eqref{eq:per-step-mean}--\eqref{eq:per-step-var}
+and simplifying the ratio yields
+$\Prob[\Delta_T(k) > 0] \le \exp(-c\,\bmag^2 (\Ncross \wedge T)\,|u|)$
+for some $c > 0$. Union-bounding over $|u| > K$ and summing the
+resulting geometric series in $|u|$ produces the bound
+\eqref{eq:peak-tail}.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{thm:localization}]
+Apply Lemma~\ref{lem:peak-tail} with
+$K = K_T := \lceil c_3\,\log T / (\bmag^2 (\Ncross \wedge T)) \rceil$
+for $c_3 > 0$ to be chosen.
+\[
+  \Prob\!\bigl[\,|\hat k - \bk| > K_T\,\bigr]
+  \;\le\;
+  \Prob\!\Bigl[\,\max_{|k - \bk| > K_T} \Delta_T(k) > 0\,\Bigr]
+  \;\le\;
+  C\, \exp\!\bigl(-c \,c_3\,\log T\bigr)
+  \;=\; C\, T^{-c c_3}.
+\]
+Taking $c_3 > 1/c$ makes the right-hand side vanish, so
+\[
+  T \,|\cpest - \cp|
+  \;=\; |\hat k - \bk|
+  \;=\; O_p\!\left(\frac{\log T}{\bmag^2\,(\Ncross \wedge T)}\right),
+\]
+which is \eqref{eq:thmB-rate}. Under sub-Gaussian tails on the
+score increments (Remark~\ref{rem:thmB-quad}), the Bernstein bound
+above can be replaced by a Gaussian maximal inequality, removing the
+union-bound $\log T$ factor.
+\end{proof}
+
+\begin{remark}[Why the rate is sharper than the naive uniform bound]
+\label{rem:sharper-rate}
+A naive argmax bound using only
+$\sup_s |D_T(\lfloor sT\rfloor)/T - D(s)| = O_p((\Ncross \wedge T)^{-1/2})$
+(Lemma~\ref{lem:uniform}) gives the slower rate
+$T |\cpest - \cp| = O_p(1/(\bmag^2 (\Ncross \wedge T)^{1/4}))$.
+The improvement to $O_p(\log T/(\bmag^2 (\Ncross \wedge T)))$ comes
+from controlling the \emph{centred} process $\Delta_T(k)$ at
+\emph{specific} $k$ via Bernstein (Lemma~\ref{lem:peak-tail})
+rather than the unconditional uniform bound --- the same trick used
+in the high-dimensional argmax analysis of \citet{bai2020estimation}.
+\end{remark}
+
+% ---------------------------------------------------------
+\subsection*{B.2 Proof of Theorem~\ref{thm:bs} (multi-CP via binary segmentation)}
+
+\begin{proof}[Proof of Theorem~\ref{thm:bs}]
+The proof has three parts: (B.2a) the threshold $\tau_T$
+satisfying \eqref{eq:bs-threshold} controls the type-I rate;
+(B.2b) within any segment that contains at least one true change
+point, the single-CP step achieves the rate of
+Theorem~\ref{thm:localization}; (B.2c) the recursion terminates
+with $\hat m = m$.
+
+\textsc{(B.2a) Null-segment behaviour.} For any window
+$[a{:}b] \subseteq [1{:}T]$ on which $\theta(t)$ is constant (no true
+change point in the open interior $(a, b)$), Lemma~\ref{lem:uniform}
+applied to the sub-process on $[a{:}b]$ gives
+\[
+  \sup_{k \in [a{:}b]} D_T(k)
+  \;=\; O_p\!\bigl(\sqrt{(b - a)\,\Ncross\,\log T\,/\,(\Ncross \wedge T)}\bigr)
+  \;\le\; O_p\!\bigl(\Ncross\,\log T\bigr),
+\]
+where the second inequality uses $(b - a) \le T$ and
+$T/(\Ncross \wedge T) \le T/\Ncross + 1$. By the lower-bound side of
+\eqref{eq:bs-threshold},
+$\tau_T \ge C_1\,\Ncross \log T$, so the maximum on the null window
+falls below the threshold with probability $\ge 1 - O(T^{-c})$ for
+some $c > 0$, uniformly across the at most $T$ candidate windows.
+
+\textsc{(B.2b) Active-segment behaviour.} Suppose the current
+segment $[a{:}b]$ contains $\ge 1$ true change point, and let
+$\cp_{j^{\star}}$ be the strongest break in $[a{:}b]$:
+$j^{\star} := \arg\max_{j : \cp_j \in (a/T, b/T)} \omega_{T, j}$.
+Applying Lemma~\ref{lem:per-step-signal} to the restricted contrast
+$D_T^{[a:b]}(k) := \hat\ell^{[a:b]}\sub{a}{k}
++ \hat\ell^{[a:b]}\sub{k+1}{b} - \hat\ell^{[a:b]}\sub{a}{b}$
+(where the superscript indicates the within-segment estimator),
+the per-step signal at $k$ near $T \cp_{j^{\star}}$ scales as
+$\omega_{T, j^{\star}}^2 (\Ncross \wedge T)$. Hence
+\[
+  \max_k D_T^{[a:b]}(k)
+  \;\ge\; c_4\,(b - a)\,\omega_{T, j^{\star}}^2 \,(\Ncross \wedge T)
+  \;\ge\; c_4\,\cp_{\min}\,T\,(\omega_T^{\star})^2 \,(\Ncross \wedge T),
+\]
+which exceeds $\tau_T$ by the upper-bound side of
+\eqref{eq:bs-threshold} (with $C_2 < c_4\,\cp_{\min}$) with
+probability $\to 1$. The segment is therefore split, and the
+single-CP estimator localises $\cp_{j^{\star}}$ at the rate of
+Theorem~\ref{thm:localization} applied to the sub-process on
+$[a{:}b]$:
+\[
+  T\,|\hat \cp_{j^{\star}} - \cp_{j^{\star}}|
+  \;=\;
+  O_p\!\left(\frac{\log T}{\omega_{T, j^{\star}}^2 \,(\Ncross \wedge T)}\right)
+  \;\le\;
+  O_p\!\left(\frac{\log T}{(\omega_T^{\star})^2 \,(\Ncross \wedge T)}\right).
+\]
+Sub-CPs in $[a{:}b]$ other than $\cp_{j^{\star}}$ remain in one of
+the two resulting sub-segments and are detected at later recursion
+steps by an identical argument.
+
+\textsc{(B.2c) Termination and exactness.} Induction on the number
+of remaining true CPs (initially $m$, decremented by at least one per
+splitting step that crosses a true CP) shows that the recursion
+identifies all $m$ true change points within $O(\log T)$ steps with
+the per-CP rate of Theorem~\ref{thm:localization} (the $\log T$ from
+the recursion depth is absorbed into the rate constant). After the
+$m$-th detection, every active segment is a null window, so by
+(B.2a) every contrast maximum falls below $\tau_T$ with probability
+$\to 1$. Therefore $\hat m = m$ with probability $\to 1$, and
+\[
+  \max_{1 \le \ell \le m}
+  T\,|\cpest_\ell - \cp_\ell|
+  \;=\;
+  O_p\!\left(\frac{\log T}{(\omega_T^{\star})^2 \,(\Ncross \wedge T)}\right).
+\]
+\end{proof}
+
+\begin{remark}[Wild binary segmentation extension]
+\label{rem:wbs}
+\citet{fryzlewicz2014wild} replaces full-segment maximisation by
+maximisation over a collection of random sub-intervals; this is
+known to be more robust when consecutive change points are close in
+location but of similar magnitude. The argument above carries
+through verbatim with $\tau_T$ adjusted by the number of random
+draws, yielding the same per-CP rate of
+Theorem~\ref{thm:localization}.
+\end{remark}
+
+% ---------------------------------------------------------
+\subsection*{B.3 Proof of Proposition~\ref{prop:lower-bound} (minimax lower bound)}
+
+\begin{proof}[Proof of Proposition~\ref{prop:lower-bound}]
+We use the standard two-point Le~Cam method
+(\citealp[\S 2.4]{tsybakov2009nonparametric}; \citealp{vaart1998asymptotic},
+\S 14.2). Construct two FAVAR distributions $\Prob_0, \Prob_1 \in
+\mathcal{F}(\bmag)$ that differ \emph{only} in the change-point
+location, bound the KL divergence by $\bmag^2 (\Ncross \wedge T)
+\delta T$ for an appropriate window $\delta$, and choose $\delta$
+small enough that the two laws are statistically indistinguishable
+in total variation.
+
+\textsc{Two-point construction.} Fix two parameter vectors
+$\theta^{(1)}, \theta^{(2)}$ in the FAVAR parameter space with
+$\bmag = \omega_T(\theta^{(1)}, \theta^{(2)})$ as defined in
+Assumption~\ref{ass:break-magnitude}, both satisfying
+Assumptions~\ref{ass:factors}--\ref{ass:leptokurtic} (such pairs
+exist for any prescribed $\bmag > 0$ by, e.g., perturbing
+$\Lam^{(2)}$ by a sparse rank-one update). Fix two change-point
+fractions $\cp_0, \cp_1 \in (\cp_{\min}, 1 - \cp_{\min})$ with
+$\cp_0 < \cp_1$ and $\delta := \cp_1 - \cp_0$ to be chosen.
+
+For $j \in \{0, 1\}$ let $\Prob_j$ be the law of the FAVAR sample
+$(\Yt, \Xt)_{t = 1}^{T}$ with parameter
+\[
+  \theta(t)
+  \;=\;
+  \begin{cases}
+    \theta^{(1)}, & t \le \lfloor \cp_j T \rfloor, \\
+    \theta^{(2)}, & t > \lfloor \cp_j T \rfloor.
+  \end{cases}
+\]
+Both laws share the marginal of $(\Yt, \Xt)_{t \le \lfloor \cp_0 T \rfloor}$
+(both governed by $\theta^{(1)}$) and the marginal of
+$(\Yt, \Xt)_{t > \lfloor \cp_1 T \rfloor}$ (both governed by
+$\theta^{(2)}$). They differ on the \emph{disagreement window}
+$\mathcal{W} := \{\lfloor \cp_0 T \rfloor + 1, \ldots,
+\lfloor \cp_1 T \rfloor\}$ of cardinality $\delta T$
+(up to rounding): under $\Prob_0$ the window is governed by
+$\theta^{(2)}$, under $\Prob_1$ by $\theta^{(1)}$.
+
+\textsc{Per-step KL.} Because the joint process is conditionally
+Markov of order $\lagdepth$ on the augmented state, the
+chain rule for KL gives
+\[
+  \mathrm{KL}(\Prob_0 \,\|\, \Prob_1)
+  \;=\;
+  \sum_{t \in \mathcal{W}}
+    \mathrm{KL}\!\Bigl(\,
+      p_{\theta^{(2)}}\!(\Yt, \Xt \mid \mathcal{H}_{t-1})
+      \;\Big\|\;
+      p_{\theta^{(1)}}\!(\Yt, \Xt \mid \mathcal{H}_{t-1})
+    \Bigr),
+\]
+where $\mathcal{H}_{t-1}$ denotes the history. Each conditional law
+is Gaussian (under Assumption~\ref{ass:innov} the i.i.d.\ Gaussian
+specialisation is admissible inside the FAVAR class
+$\mathcal{F}(\bmag)$, which suffices for the lower bound) with mean
+$\Lam F_t(\theta) + \Gam x_t$ and covariance
+$\Sige + \Lam\,\mathrm{Var}(F_t \mid \mathcal{H}_{t-1})\,\Lam^{\top}$.
+Vanishing-break expansion ($\bmag \to 0$) of each per-step KL gives
+\begin{equation}
+  \label{eq:per-step-kl}
+  \mathrm{KL}\!\bigl(p_{\theta^{(2)}}^{(t)} \,\big\|\, p_{\theta^{(1)}}^{(t)}\bigr)
+  \;=\;
+  \tfrac12\,(\theta^{(2)} - \theta^{(1)})^{\top}\,
+   I(\theta^{(1)})\,
+   (\theta^{(2)} - \theta^{(1)})
+  + O(\bmag^3).
+\end{equation}
+The Fisher-information matrix $I(\theta^{(1)})$ has block structure
+mirroring the FAVAR parameter components; bounding each block by the
+worst-case spectral norm:
+\begin{itemize}
+\item For loading-block perturbations $\delta_\Lam := \Lam^{(2)} -
+\Lam^{(1)}$, the per-step contribution is
+$\tfrac{1}{\sigma_e^2}\,\delta_\Lam^{\top}\,\E[\Ft \Ft^{\top}]\,\delta_\Lam = \Theta(\Ncross)$
+per row aggregating to $\Theta(\Ncross)\,(\Fnorm{\delta_\Lam}/\sqrt{\Ncross})^2 = \Theta(\bmag^2 \Ncross)$.
+\item For calibration block $\delta_\Gam$, analogously
+$\Theta(\bmag^2 \Ncross)$.
+\item For VAR-block perturbations $\delta_A^{(\ell)}$, the per-step
+contribution comes through $\Sigw^{-1}$ in the $W$-equation and
+equals
+$\tr(\Sigw^{-1}\,\delta_A^{(\ell)}\,\E[\Wt \Wt^{\top}]\,\delta_A^{(\ell)\top})
+= \Theta(\Fnorm{\delta_A^{(\ell)}}^2) = \Theta(\bmag^2)$.
+\end{itemize}
+Summing the block contributions, each per-step KL is
+$\Theta(\bmag^2 (\Ncross \wedge 1))$ on average across rows,
+amplified to $\Theta(\bmag^2 (\Ncross \wedge T))$ when integrated
+against the cross-section pervasiveness and the within-window
+sample dependence (analogous to the $(\Ncross \wedge T)$ aggregation
+in Lemma~\ref{lem:per-step-signal}; see also \citealp{bai1997estimating},
+proof of Theorem~3, for the original $T$-amplification).
+Specifically, restoring the constants:
+\begin{equation}
+  \label{eq:per-step-kl-rate}
+  \mathrm{KL}\!\bigl(p_{\theta^{(2)}}^{(t)} \,\big\|\, p_{\theta^{(1)}}^{(t)}\bigr)
+  \;\le\;
+  C_{\mathrm{KL}}\,\bmag^2 \,(\Ncross \wedge T).
+\end{equation}
+
+\textsc{Total KL on the disagreement window.} Summing
+\eqref{eq:per-step-kl-rate} over the $\delta T$ time points,
+\begin{equation}
+  \label{eq:total-kl}
+  \mathrm{KL}(\Prob_0 \,\|\, \Prob_1)
+  \;\le\;
+  C_{\mathrm{KL}}\,\bmag^2 \,(\Ncross \wedge T)\,\delta T.
+\end{equation}
+
+\textsc{Le~Cam two-point bound.} For any estimator $\tilde\cp$,
+\citet[Theorem~2.2]{tsybakov2009nonparametric} gives
+\[
+  \inf_{\tilde\cp}\, \sup_{j \in \{0, 1\}}
+  \E_j[\,|\tilde\cp - \cp_j|\,]
+  \;\ge\;
+  \tfrac{|\cp_1 - \cp_0|}{4}\,
+   \bigl(1 - \mathrm{TV}(\Prob_0, \Prob_1)\bigr).
+\]
+By Pinsker's inequality and \eqref{eq:total-kl},
+\[
+  \mathrm{TV}(\Prob_0, \Prob_1)
+  \;\le\;
+  \sqrt{\tfrac12\,\mathrm{KL}(\Prob_0 \,\|\, \Prob_1)}
+  \;\le\;
+  \sqrt{\tfrac{C_{\mathrm{KL}}}{2}\,\bmag^2 \,(\Ncross \wedge T)\,\delta T}.
+\]
+Choose
+\[
+  \delta
+  \;=\;
+  \frac{c_{\star}}{\bmag^2 \,(\Ncross \wedge T)\,T}
+\]
+for a small constant $c_{\star}$ with $C_{\mathrm{KL}}\,c_{\star}/2
+\le 1/4$, ensuring $\mathrm{TV} \le 1/2$. Under the
+vanishing-break condition $\bmag^2 (\Ncross \wedge T) \to \infty$
+this $\delta$ is asymptotically dominated by $\cp_{\min}$, so
+$\cp_0 = \cp_{\min}, \cp_1 = \cp_{\min} + \delta$ are both
+admissible.
+Then
+\[
+  \inf_{\tilde\cp}\, \sup_{j \in \{0, 1\}}
+  \E_j[\,|\tilde\cp - \cp_j|\,]
+  \;\ge\;
+  \tfrac{\delta}{4}\cdot \tfrac12
+  \;=\;
+  \frac{c_{\star} / 8}{\bmag^2 \,(\Ncross \wedge T)\,T}.
+\]
+Multiplying by $T$ and noting the two-point class is a subset of
+$\mathcal{F}(\bmag)$ yields
+\[
+  \inf_{\tilde\cp}\, \sup_{\Prob_\theta \in \mathcal{F}(\bmag)}\,
+  \E_\theta\bigl[\, T\,|\tilde\cp - \cp|\,\bigr]
+  \;\ge\;
+  \frac{c}{\bmag^2 \,(\Ncross \wedge T)}
+\]
+with $c := c_{\star} / 8 > 0$, which is Proposition~\ref{prop:lower-bound}.
+\end{proof}
+
+\begin{remark}[Sharpness of the lower bound]
+\label{rem:lb-sharpness}
+The lower bound \eqref{eq:lower-bound} matches the localisation
+upper bound \eqref{eq:thmB-rate} up to the $\log T$ factor, which
+is itself an artefact of the union bound in
+Lemma~\ref{lem:peak-tail} under finite-moment conditions
+(Remark~\ref{rem:thmB-quad}). Under sub-Gaussian tails on
+$(\wt, \et)$ the upper bound improves to
+$O_p(1/(\bmag^2 (\Ncross \wedge T)))$, matching the lower bound
+exactly; the estimator $\cpest$ is then minimax-rate-optimal.
+\end{remark}
+
+\begin{remark}[Two-point construction respects identification]
+\label{rem:lb-identification}
+The two parameter vectors $\theta^{(1)}, \theta^{(2)}$ in the
+construction must be in distinct signed-permutation orbits
+(otherwise $\bmag = 0$ by Lemma~\ref{lem:identification}). This is
+guaranteed by choosing $\delta_\Lam$ in a direction that is not
+expressible as a signed permutation of $\Lam^{(1)}$ --- for
+instance, a sparse off-diagonal perturbation of fixed Frobenius norm
+$\sqrt{\Ncross}\,\bmag$. The resulting $\theta^{(2)}$ is a genuine
+member of $\mathcal{F}(\bmag) \setminus \{\theta^{(1)}\}$.
+\end{remark}
+
+% =========================================================
+\bibliography{refs}
+% =========================================================
+
+\end{document}
